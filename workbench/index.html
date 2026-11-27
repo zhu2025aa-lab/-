@@ -1274,7 +1274,7 @@ a.explorer-link:hover {
                       <select id="swap-concurrency" class="select select-sm">
                         <option value="1">1并发 (顺序错峰·防女巫)</option>
                         <option value="3">3 钱包并发</option>
-                        <option value="5">5 钱包极速并发</option>
+                        <option value="5" selected>5 钱包极速并发 (推荐)</option>
                         <option value="10">10 钱包同时抢盘</option>
                       </select>
                     </div>
@@ -1979,7 +1979,7 @@ a.explorer-link:hover {
       name: 'BNB Smart Chain',
       chainId: 56,
       symbol: 'BNB',
-      rpcUrl: 'https://bsc-rpc.publicnode.com',
+      rpcUrl: 'https://bsc-dataseed.binance.org',
       explorer: 'https://bscscan.com',
       dexName: 'PancakeSwap V2 / V3 / Flap',
       dexRouter: '0x10ED43C718714eb63d5aA57B78B54704E256024E',
@@ -2307,6 +2307,23 @@ a.explorer-link:hover {
     } catch {
       return '0';
     }
+  }
+
+  function formatRpcError(err) {
+    const raw = err?.reason
+      || err?.error?.message
+      || err?.info?.error?.message
+      || err?.info?.error?.data?.message
+      || err?.data?.message
+      || err?.shortMessage
+      || err?.message
+      || String(err);
+    const low = String(raw).toLowerCase();
+    if (low.includes('insufficient funds')) return `BNB 余额不足（不够支付买入金额 + Gas）：${raw}`;
+    if (low.includes('429') || low.includes('limit') || low.includes('rate') || low.includes('too many')) return `RPC 节点限流（建议换专属 RPC 或降低并发）：${raw}`;
+    if (low.includes('nonce')) return `Nonce 冲突（上一笔交易尚未确认）：${raw}`;
+    if (low.includes('revert') || low.includes('slippage') || low.includes('output')) return `合约回滚（请调高滑点至 15%-25% 或检查池子）：${raw}`;
+    return raw;
   }
 
   function createProvider(rpcUrl) {
@@ -2791,7 +2808,7 @@ a.explorer-link:hover {
           index: i,
           wallet: w,
           status: 'failed',
-          message: err.shortMessage || err.message
+          message: formatRpcError(err)
         });
       }
 
@@ -2930,13 +2947,19 @@ a.explorer-link:hover {
     ]);
     const tokenDecimals = Number(tokenDecimalsRaw);
     const slippageBps = BigInt(Math.max(0, Math.min(9900, Math.round(Number(slippagePct || 0) * 100))));
-    const txOverrides = {};
+    const txOverrides = { gasLimit: 380000n };
     if (gasPriceGwei && Number(gasPriceGwei) > 0) {
       txOverrides.gasPrice = ethers.parseUnits(String(gasPriceGwei), 'gwei');
+    } else {
+      const feeData = await provider.getFeeData().catch(() => null);
+      if (feeData && feeData.gasPrice) {
+        txOverrides.gasPrice = feeData.gasPrice * 115n / 100n; // +15% for fast inclusion
+      }
     }
 
     let resolvedRoute = routeMode;
     let resolvedV3Fee = 2500;
+    let cachedFixedBuyOut = null;
     if (routeMode === 'auto' || routeMode === 'v3_bnb') {
       const probe = await detectBestSwapRoute({
         rpcUrl,
@@ -2946,13 +2969,15 @@ a.explorer-link:hover {
         sampleNative: amountMode === 'fixed' ? fixedAmount : minAmount
       });
       if (routeMode === 'auto') {
-        if (!probe.best) throw new Error('未在 V2 / V2-USDT / V3 检测到有效流动池，请检查代币 CA 或手动指定路由');
+        if (!probe.best) throw new Error('未在 V2 / V2-USDT / V3 / Flap 检测到有效流动池，请检查代币 CA 或手动指定路由');
         resolvedRoute = probe.best.routeType;
         resolvedV3Fee = probe.best.fee || 2500;
+        if (side === 'buy' && amountMode === 'fixed') cachedFixedBuyOut = probe.best.outRaw;
       } else {
         const bestV3 = probe.pools.find(p => p.routeType === 'v3_bnb');
         if (!bestV3) throw new Error('未在 PancakeSwap V3 检测到该代币的 BNB 池子');
         resolvedV3Fee = bestV3.fee;
+        if (side === 'buy' && amountMode === 'fixed') cachedFixedBuyOut = bestV3.outRaw;
       }
     }
 
@@ -2996,32 +3021,43 @@ a.explorer-link:hover {
           const amountIn = ethers.parseUnits(buyStr, isUsdtIn ? usdtDecimals : 18);
           if (amountIn <= 0n) throw new Error('买入金额必须大于 0');
 
-          let expectedOut;
-          let v2Path;
-          if (resolvedRoute === 'flap') {
-            const q = await flapRead.quoteExactInput.staticCall({
-              inputToken: ethers.ZeroAddress,
-              outputToken: tokenAddr,
-              inputAmount: amountIn
-            });
-            expectedOut = typeof q === 'bigint' ? q : (q.outputAmount ?? q[0]);
-          } else if (resolvedRoute === 'v3_bnb') {
-            const q = await v3Quoter.quoteExactInputSingle.staticCall({
-              tokenIn: wNative,
-              tokenOut: tokenAddr,
-              amountIn,
-              fee: resolvedV3Fee,
-              sqrtPriceLimitX96: 0n
-            });
-            expectedOut = q.amountOut ?? q[0];
-          } else {
-            v2Path = resolvedRoute === 'v2_usdt'
-              ? [usdtAddr, tokenAddr]
-              : resolvedRoute === 'v2_bnb_usdt'
-                ? [wNative, usdtAddr, tokenAddr]
-                : [wNative, tokenAddr];
-            const amounts = await v2Router.getAmountsOut(amountIn, v2Path);
-            expectedOut = amounts[amounts.length - 1];
+          if (!dryRun && !isUsdtIn) {
+            const curBal = await provider.getBalance(w.address);
+            const minNeed = amountIn + ethers.parseUnits('0.0005', 18);
+            if (curBal < minNeed) {
+              throw new Error(`BNB 余额不足（当前 ${formatUnitsSafe(curBal, 18, 5)}，需至少 ${formatUnitsSafe(minNeed, 18, 5)} 含 Gas）`);
+            }
+          }
+
+          let expectedOut = (amountMode === 'fixed' && cachedFixedBuyOut) ? cachedFixedBuyOut : null;
+          let v2Path = resolvedRoute === 'v2_usdt'
+            ? [usdtAddr, tokenAddr]
+            : resolvedRoute === 'v2_bnb_usdt'
+              ? [wNative, usdtAddr, tokenAddr]
+              : [wNative, tokenAddr];
+
+          if (!expectedOut) {
+            if (resolvedRoute === 'flap') {
+              const q = await flapRead.quoteExactInput.staticCall({
+                inputToken: ethers.ZeroAddress,
+                outputToken: tokenAddr,
+                inputAmount: amountIn
+              });
+              expectedOut = typeof q === 'bigint' ? q : (q.outputAmount ?? q[0]);
+            } else if (resolvedRoute === 'v3_bnb') {
+              const q = await v3Quoter.quoteExactInputSingle.staticCall({
+                tokenIn: wNative,
+                tokenOut: tokenAddr,
+                amountIn,
+                fee: resolvedV3Fee,
+                sqrtPriceLimitX96: 0n
+              });
+              expectedOut = q.amountOut ?? q[0];
+            } else {
+              const amounts = await v2Router.getAmountsOut(amountIn, v2Path);
+              expectedOut = amounts[amounts.length - 1];
+            }
+            if (amountMode === 'fixed') cachedFixedBuyOut = expectedOut;
           }
 
           const minOut = expectedOut * (10000n - slippageBps) / 10000n;
@@ -3190,7 +3226,7 @@ a.explorer-link:hover {
           index: i,
           wallet: w,
           status: 'failed',
-          message: err.shortMessage || err.message
+          message: formatRpcError(err)
         });
       }
 
