@@ -1022,6 +1022,7 @@ a.explorer-link:hover {
               <button id="btn-select-invert" class="btn btn-xs">反选</button>
               <button id="btn-select-nonzero" class="btn btn-xs">选有余额</button>
               <div class="toolbar-spacer"></div>
+              <button id="btn-quick-backup-pks" class="btn btn-warning btn-xs">💾 一键备份私钥</button>
               <button id="btn-batch-group" class="btn btn-xs">🏷️ 批量改分组</button>
               <button id="btn-copy-addresses" class="btn btn-xs">📋 复制选中地址</button>
               <button id="btn-batch-delete" class="btn btn-danger btn-xs">🗑️ 删除选中</button>
@@ -1083,6 +1084,15 @@ a.explorer-link:hover {
                 </div>
               </div>
               <button id="btn-generate-wallets" class="btn btn-primary" style="width: 100%;">⚡ 立即批量生成</button>
+
+              <div id="gen-backup-box" class="alert alert-success hidden" style="margin-top: 14px;">
+                <div style="font-weight: 600; margin-bottom: 8px;">✅ 已生成 <span id="gen-backup-count">0</span> 个新钱包！建议立刻一键备份私钥：</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button id="btn-gen-dl-txt" class="btn btn-warning btn-xs">💾 一键下载私钥 (.txt)</button>
+                  <button id="btn-gen-dl-csv" class="btn btn-primary btn-xs">📊 一键下载表格 (.csv)</button>
+                  <button id="btn-gen-copy-all" class="btn btn-xs">📋 一键复制全部私钥</button>
+                </div>
+              </div>
 
               <div id="gen-mnemonic-box" class="alert alert-warning hidden" style="margin-top: 14px;">
                 <div style="font-weight: 600; margin-bottom: 6px;">⚠️ 请务必离线抄写保存本次 HD 助记词（仅显示一次）：</div>
@@ -4017,6 +4027,44 @@ a.explorer-link:hover {
       copyText(sel.map(w => w.address).join('\n'), `${sel.length} 个钱包地址`);
     };
 
+    // Helper: format & download private keys as TXT or CSV
+    function exportWalletsTxt(list, filenamePrefix = 'wallets_private_keys') {
+      const lines = list.map((w, i) =>
+        `#${i + 1} | ${w.label}${w.isMain ? ' [主钱包]' : ''} | 分组: ${w.group || '默认'} | 地址: ${w.address} | 私钥: ${w.privateKey}`
+      );
+      downloadFile(`${filenamePrefix}_${new Date().toISOString().slice(0, 10)}.txt`, lines.join('\n'), 'text/plain;charset=utf-8');
+    }
+
+    function exportWalletsCsv(list, filenamePrefix = 'wallets_private_keys') {
+      const rows = ['index,label,group,isMain,address,privateKey,note'];
+      list.forEach((w, i) => {
+        rows.push(`${i + 1},"${(w.label || '').replace(/"/g, '""')}","${(w.group || '').replace(/"/g, '""')}",${w.isMain ? 'YES' : 'NO'},${w.address},${w.privateKey},"${(w.note || '').replace(/"/g, '""')}"`);
+      });
+      downloadFile(`${filenamePrefix}_${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + rows.join('\n'), 'text/csv;charset=utf-8');
+    }
+
+    $('btn-quick-backup-pks').onclick = () => {
+      if (!state.wallets.length) return toast('当前没有钱包可备份', 'info');
+      openModal(
+        `💾 一键备份私钥 (共 ${state.wallets.length} 个钱包)`,
+        `<div class="alert alert-warning">⚠️ 导出的 TXT / CSV 包含明文私钥，请务必离线妥善保管，切勿发给他人或上传网盘！</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button id="modal-bk-txt" class="btn btn-warning">💾 一键下载全部私钥清单 (.txt)</button>
+          <button id="modal-bk-csv" class="btn btn-primary">📊 一键下载全部私钥表格 (.csv / Excel)</button>
+          <button id="modal-bk-vault" class="btn btn-success">🔒 一键下载加密保险库备份 (.json，推荐)</button>
+          <button id="modal-bk-copy" class="btn">📋 一键复制全部「地址 + 私钥」到剪贴板</button>
+        </div>`,
+        [{ text: '关闭', onClick: closeModal }]
+      );
+      $('modal-bk-txt').onclick = () => { exportWalletsTxt(state.wallets, 'all_wallets_PRIVATE'); toast('已下载全部私钥 .txt', 'success'); };
+      $('modal-bk-csv').onclick = () => { exportWalletsCsv(state.wallets, 'all_wallets_PRIVATE'); toast('已下载全部私钥 .csv', 'success'); };
+      $('modal-bk-vault').onclick = () => { $('btn-export-vault').click(); };
+      $('modal-bk-copy').onclick = () => {
+        const txt = state.wallets.map((w, i) => `#${i + 1} ${w.label} | ${w.address} | ${w.privateKey}`).join('\n');
+        copyText(txt, `${state.wallets.length} 个钱包地址与私钥`);
+      };
+    };
+
     $('btn-batch-group').onclick = () => {
       const sel = getSelectedWallets();
       if (!sel.length) return toast('请先勾选要修改分组的钱包', 'info');
@@ -4105,6 +4153,8 @@ a.explorer-link:hover {
     };
 
     // ==================== CREATE / IMPORT ====================
+    state.lastGeneratedWallets = [];
+
     $('btn-generate-wallets').onclick = async () => {
       const count = Math.min(200, Math.max(1, parseInt($('gen-count').value, 10) || 30));
       const mode = $('gen-mode').value;
@@ -4119,9 +4169,13 @@ a.explorer-link:hover {
         startIndex: state.wallets.length + 1
       });
       state.wallets.push(...wallets);
+      state.lastGeneratedWallets = wallets;
       wallets.forEach(w => state.selectedIds.add(w.id));
       await persistVault();
       renderAll();
+
+      $('gen-backup-count').textContent = wallets.length;
+      $('gen-backup-box').classList.remove('hidden');
 
       if (mnemonicPhrase) {
         $('gen-mnemonic-text').textContent = mnemonicPhrase;
@@ -4130,7 +4184,23 @@ a.explorer-link:hover {
         $('gen-mnemonic-box').classList.add('hidden');
       }
       addLog(`批量生成 ${wallets.length} 个钱包 (${mode === 'hd' ? 'HD 派生' : '独立随机'})，分组「${group}」`, 'success');
-      toast(`成功生成 ${wallets.length} 个钱包`, 'success');
+      toast(`成功生成 ${wallets.length} 个钱包，可立刻点击一键备份私钥`, 'success');
+    };
+
+    $('btn-gen-dl-txt').onclick = () => {
+      if (!state.lastGeneratedWallets.length) return;
+      exportWalletsTxt(state.lastGeneratedWallets, `generated_${state.lastGeneratedWallets.length}_wallets`);
+      toast('已下载本次生成钱包的私钥 (.txt)', 'success');
+    };
+    $('btn-gen-dl-csv').onclick = () => {
+      if (!state.lastGeneratedWallets.length) return;
+      exportWalletsCsv(state.lastGeneratedWallets, `generated_${state.lastGeneratedWallets.length}_wallets`);
+      toast('已下载本次生成钱包的私钥 (.csv)', 'success');
+    };
+    $('btn-gen-copy-all').onclick = () => {
+      if (!state.lastGeneratedWallets.length) return;
+      const txt = state.lastGeneratedWallets.map((w, i) => `#${i + 1} ${w.label} | ${w.address} | ${w.privateKey}`).join('\n');
+      copyText(txt, `本次生成的 ${state.lastGeneratedWallets.length} 个私钥`);
     };
 
     $('btn-copy-gen-mnemonic').onclick = () => copyText($('gen-mnemonic-text').textContent, 'HD 助记词');
