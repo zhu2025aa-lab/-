@@ -1261,7 +1261,8 @@ a.explorer-link:hover {
                     <div class="form-group" style="margin-bottom:0;">
                       <label class="form-label">路由模式</label>
                       <select id="swap-route-mode" class="select select-sm">
-                        <option value="auto">⚡ 自动最优 (V2/USDT/V3)</option>
+                        <option value="auto">⚡ 自动最优 (V2/USDT/V3/Flap)</option>
+                        <option value="flap">🦋 Flap.sh 内盘 (7777/8888)</option>
                         <option value="v2_bnb">Pancake V2 (BNB池)</option>
                         <option value="v2_bnb_usdt">Pancake V2 (经USDT中转)</option>
                         <option value="v2_usdt">Pancake V2 (直接USDT买卖)</option>
@@ -1980,10 +1981,11 @@ a.explorer-link:hover {
       symbol: 'BNB',
       rpcUrl: 'https://bsc-rpc.publicnode.com',
       explorer: 'https://bscscan.com',
-      dexName: 'PancakeSwap V2 / V3',
+      dexName: 'PancakeSwap V2 / V3 / Flap',
       dexRouter: '0x10ED43C718714eb63d5aA57B78B54704E256024E',
       dexV3Router: '0x1b81D678ffb9C0263b24A97847620C99d213eB14',
       dexV3Quoter: '0xB048Bbc1Ee6b733FFfCFb9e9CeF7375518e25997',
+      flapPortal: '0xe2cE6ab80874Fa9Fa2aAE65D277Dd6B8e65C9De0',
       wrappedNative: '0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c',
       usdtAddress: '0x55d398326f99059fF775485246999027B3197955',
       usdtDecimals: 18,
@@ -2278,6 +2280,11 @@ a.explorer-link:hover {
   ];
 
   const V3_FEE_TIERS = [2500, 500, 10000, 100];
+
+  const FLAP_PORTAL_ABI = [
+    'function quoteExactInput((address inputToken, address outputToken, uint256 inputAmount) params) external returns (uint256 outputAmount)',
+    'function swapExactInput((address inputToken, address outputToken, uint256 inputAmount, uint256 minOutputAmount, bytes permitData) params) external payable returns (uint256 outputAmount)'
+  ];
 
   function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
@@ -2850,6 +2857,22 @@ a.explorer-link:hover {
       }
     }
 
+    if (chain.flapPortal) {
+      const flapPortal = new ethers.Contract(ethers.getAddress(chain.flapPortal), FLAP_PORTAL_ABI, provider);
+      probes.push(
+        flapPortal.quoteExactInput.staticCall({
+          inputToken: ethers.ZeroAddress,
+          outputToken: tokenAddr,
+          inputAmount: amountIn
+        }).then(res => ({
+          routeType: 'flap',
+          label: '🦋 Flap.sh 内盘',
+          outRaw: typeof res === 'bigint' ? res : (res.outputAmount ?? res[0]),
+          fee: 0
+        })).catch(() => null)
+      );
+    }
+
     const found = (await Promise.all(probes))
       .filter(x => x && x.outRaw > 0n)
       .sort((a, b) => (b.outRaw > a.outRaw ? 1 : b.outRaw < a.outRaw ? -1 : 0))
@@ -2897,6 +2920,7 @@ a.explorer-link:hover {
     const usdtDecimals = chain.usdtDecimals || 18;
     const v3RouterAddr = chain.dexV3Router ? ethers.getAddress(chain.dexV3Router) : null;
     const v3QuoterAddr = chain.dexV3Quoter ? ethers.getAddress(chain.dexV3Quoter) : null;
+    const flapPortalAddr = chain.flapPortal ? ethers.getAddress(chain.flapPortal) : null;
 
     const provider = createProvider(rpcUrl);
     const tokenRead = new ethers.Contract(tokenAddr, ERC20_ABI, provider);
@@ -2938,9 +2962,13 @@ a.explorer-link:hover {
     if (resolvedRoute === 'v3_bnb' && (!v3RouterAddr || !v3QuoterAddr)) {
       throw new Error('当前链未配置 V3 Router / Quoter 地址');
     }
+    if (resolvedRoute === 'flap' && !flapPortalAddr) {
+      throw new Error('当前链未配置 Flap.sh Portal 合约地址');
+    }
 
     const v3Quoter = v3QuoterAddr ? new ethers.Contract(v3QuoterAddr, DEX_V3_QUOTER_ABI, provider) : null;
     const v3Iface = new ethers.Interface(DEX_V3_ROUTER_ABI);
+    const flapRead = flapPortalAddr ? new ethers.Contract(flapPortalAddr, FLAP_PORTAL_ABI, provider) : null;
     const workerCount = Math.max(1, Math.min(10, Number(concurrency) || 1));
 
     const runOne = async (w, i) => {
@@ -2952,8 +2980,9 @@ a.explorer-link:hover {
       const signer = new ethers.Wallet(w.privateKey, provider);
       const v2Router = new ethers.Contract(v2RouterAddr, DEX_V2_ROUTER_ABI, signer);
       const v3Router = v3RouterAddr ? new ethers.Contract(v3RouterAddr, DEX_V3_ROUTER_ABI, signer) : null;
+      const flapWriter = flapPortalAddr ? new ethers.Contract(flapPortalAddr, FLAP_PORTAL_ABI, signer) : null;
       const deadline = Math.floor(Date.now() / 1000) + 600;
-      const routeTag = resolvedRoute === 'v3_bnb' ? `V3(${resolvedV3Fee / 10000}%)` : resolvedRoute.toUpperCase();
+      const routeTag = resolvedRoute === 'flap' ? 'FLAP内盘' : (resolvedRoute === 'v3_bnb' ? `V3(${resolvedV3Fee / 10000}%)` : resolvedRoute.toUpperCase());
 
       onStep({ index: i, wallet: w, status: 'sending', message: `[${routeTag}] ${side === 'buy' ? '查询买入报价...' : '检查持仓与授权...'}` });
 
@@ -2969,7 +2998,14 @@ a.explorer-link:hover {
 
           let expectedOut;
           let v2Path;
-          if (resolvedRoute === 'v3_bnb') {
+          if (resolvedRoute === 'flap') {
+            const q = await flapRead.quoteExactInput.staticCall({
+              inputToken: ethers.ZeroAddress,
+              outputToken: tokenAddr,
+              inputAmount: amountIn
+            });
+            expectedOut = typeof q === 'bigint' ? q : (q.outputAmount ?? q[0]);
+          } else if (resolvedRoute === 'v3_bnb') {
             const q = await v3Quoter.quoteExactInputSingle.staticCall({
               tokenIn: wNative,
               tokenOut: tokenAddr,
@@ -3002,7 +3038,15 @@ a.explorer-link:hover {
             });
           } else {
             let tx;
-            if (resolvedRoute === 'v3_bnb') {
+            if (resolvedRoute === 'flap') {
+              tx = await flapWriter.swapExactInput({
+                inputToken: ethers.ZeroAddress,
+                outputToken: tokenAddr,
+                inputAmount: amountIn,
+                minOutputAmount: minOut,
+                permitData: '0x'
+              }, { ...txOverrides, value: amountIn });
+            } else if (resolvedRoute === 'v3_bnb') {
               tx = await v3Router.exactInputSingle({
                 tokenIn: wNative,
                 tokenOut: tokenAddr,
@@ -3054,7 +3098,14 @@ a.explorer-link:hover {
 
           let expectedOut;
           let v2Path;
-          if (resolvedRoute === 'v3_bnb') {
+          if (resolvedRoute === 'flap') {
+            const q = await flapRead.quoteExactInput.staticCall({
+              inputToken: tokenAddr,
+              outputToken: ethers.ZeroAddress,
+              inputAmount: amountIn
+            });
+            expectedOut = typeof q === 'bigint' ? q : (q.outputAmount ?? q[0]);
+          } else if (resolvedRoute === 'v3_bnb') {
             const q = await v3Quoter.quoteExactInputSingle.staticCall({
               tokenIn: tokenAddr,
               tokenOut: wNative,
@@ -3086,7 +3137,7 @@ a.explorer-link:hover {
               message: `[模拟 ${routeTag}] 卖出 ${pct}%，预计换回 ~${outFmt} ${outSymbol}`
             });
           } else {
-            const spender = resolvedRoute === 'v3_bnb' ? v3RouterAddr : v2RouterAddr;
+            const spender = resolvedRoute === 'flap' ? flapPortalAddr : (resolvedRoute === 'v3_bnb' ? v3RouterAddr : v2RouterAddr);
             const allowance = await tokenContract.allowance(w.address, spender);
             if (allowance < amountIn) {
               onStep({ index: i, wallet: w, status: 'sending', message: `正在自动授权 ${tokenSymbol}...` });
@@ -3094,7 +3145,15 @@ a.explorer-link:hover {
               await appTx.wait();
             }
             let tx;
-            if (resolvedRoute === 'v3_bnb') {
+            if (resolvedRoute === 'flap') {
+              tx = await flapWriter.swapExactInput({
+                inputToken: tokenAddr,
+                outputToken: ethers.ZeroAddress,
+                inputAmount: amountIn,
+                minOutputAmount: minOut,
+                permitData: '0x'
+              }, txOverrides);
+            } else if (resolvedRoute === 'v3_bnb') {
               const swapCall = v3Iface.encodeFunctionData('exactInputSingle', [{
                 tokenIn: tokenAddr,
                 tokenOut: wNative,
@@ -4282,7 +4341,7 @@ a.explorer-link:hover {
           : `🟡 模拟买入报价 (${count} 个钱包)`;
       }
       if ($('swap-params-digest')) {
-        const rMap = { auto: '自动路由', v2_bnb: 'V2-BNB', v2_bnb_usdt: 'V2-USDT中转', v2_usdt: 'V2-USDT', v3_bnb: 'V3池' };
+        const rMap = { auto: '自动路由', flap: '🦋Flap内盘', v2_bnb: 'V2-BNB', v2_bnb_usdt: 'V2-USDT中转', v2_usdt: 'V2-USDT', v3_bnb: 'V3池' };
         const rTxt = rMap[$('swap-route-mode')?.value] || '自动路由';
         const slip = $('swap-slippage')?.value || '5';
         const gas = $('swap-gas-gwei')?.value ? `${$('swap-gas-gwei').value} Gwei` : 'Gas 自动';
