@@ -1465,85 +1465,115 @@ a.explorer-link:hover {
 
         <!-- TAB 3: BATCH DISPERSE (1 -> MANY) -->
         <section id="tab-disperse" class="tab-panel hidden">
-          <div class="alert alert-info">
-            将从 <strong>1 个资金源钱包</strong> 向当前在「钱包总览」中勾选的 <strong id="disperse-target-count">0</strong> 个目标地址批量转账。默认开启 <strong>Dry-Run 模拟模式</strong>，确认无误后再取消勾选进行链上真实发送。
+          <!-- Mode Switcher Banner -->
+          <div id="disperse-mode-banner" class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(245,158,11,0.4);">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span id="disperse-mode-badge" class="tag tag-warning" style="font-size:12.5px;padding:4px 10px;">🟡 模拟分发模式（不扣真实资金）</span>
+              <span style="font-size:12.5px;color:var(--text-secondary);">接收小号：<strong id="disperse-target-count" style="color:var(--accent);">0</strong> 个 · <span id="disperse-total-est">预计共需 0 BNB</span></span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button id="btn-disp-mode-dry" class="btn btn-warning btn-sm">🟡 模拟分发</button>
+              <button id="btn-disp-mode-live" class="btn btn-sm">🔴 切换实盘分发</button>
+              <input id="disperse-dryrun" type="checkbox" checked class="hidden" />
+            </div>
           </div>
 
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">批量分发配置 (1 → 多)</div>
-            </div>
+          <div class="form-grid" style="align-items:start;">
+            <!-- LEFT: Source Wallet & Target Wallet #1..#30 Picker -->
+            <div class="card" style="margin-bottom:14px;">
+              <div class="card-title" style="margin-bottom:10px;">1. 选择资金源 & 分发给几号钱包</div>
 
-            <div class="form-grid">
               <div class="form-group">
-                <label class="form-label">资金源钱包（从现有钱包选择）</label>
+                <label class="form-label">资金源钱包（默认 👑 主钱包）</label>
                 <select id="disperse-source-select" class="select"></select>
               </div>
               <div class="form-group">
-                <label class="form-label">或临时输入外部资金源私钥（不保存进保险库）</label>
-                <input id="disperse-source-pk" type="password" class="input mono" placeholder="留空则使用左侧所选钱包" />
+                <label class="form-label">或临时外部资金源私钥（不保存进保险库）</label>
+                <input id="disperse-source-pk" type="password" class="input input-sm mono" placeholder="留空则使用上方所选钱包" />
+              </div>
+
+              <div style="border-top:1px solid var(--border);margin-top:10px;padding-top:10px;">
+                <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                  <span style="font-size:12px;color:var(--text-secondary);">分给几号:</span>
+                  <button class="btn btn-xs disp-wallet-pick" data-n="1">#1</button>
+                  <button class="btn btn-xs disp-wallet-pick" data-n="5">前5</button>
+                  <button class="btn btn-xs disp-wallet-pick" data-n="10">前10</button>
+                  <button class="btn btn-xs disp-wallet-pick" data-n="ALL">全选小号</button>
+                  <button id="btn-disp-clear-pick" class="btn btn-xs">清空</button>
+                  <input id="disp-wallet-range" type="text" class="input input-sm mono" style="width:110px;padding:3px 7px;" placeholder="1,3,5-10" />
+                  <button id="btn-disp-apply-range" class="btn btn-xs btn-primary">确定</button>
+                </div>
+                <div id="disp-wallet-chips" style="display:flex;flex-wrap:wrap;gap:5px;max-height:135px;overflow-y:auto;"></div>
               </div>
             </div>
 
-            <div class="form-grid-3">
-              <div class="form-group">
-                <label class="form-label">发送资产</label>
-                <select id="disperse-asset" class="select"></select>
-              </div>
-              <div class="form-group">
-                <label class="form-label">金额模式</label>
-                <select id="disperse-amount-mode" class="select">
-                  <option value="fixed">固定金额</option>
-                  <option value="random">区间随机金额（防女巫）</option>
-                </select>
-              </div>
-              <div class="form-group" id="disperse-fixed-wrap">
-                <label class="form-label">每地址发送金额</label>
-                <input id="disperse-fixed-amount" type="text" value="0.001" class="input mono" />
-              </div>
-            </div>
+            <!-- RIGHT: Asset, Amount & Execute -->
+            <div class="card" style="margin-bottom:14px;">
+              <div class="card-title" style="margin-bottom:10px;">2. 分发资产与金额设置</div>
 
-            <div id="disperse-random-wrap" class="form-grid-3 hidden">
-              <div class="form-group">
-                <label class="form-label">最小金额</label>
-                <input id="disperse-min-amount" type="text" value="0.0008" class="input mono" />
-              </div>
-              <div class="form-group">
-                <label class="form-label">最大金额</label>
-                <input id="disperse-max-amount" type="text" value="0.0015" class="input mono" />
-              </div>
-              <div class="form-group">
-                <label class="form-label">小数保留位数</label>
-                <input id="disperse-precision" type="number" min="1" max="8" value="5" class="input" />
-              </div>
-            </div>
-
-            <div class="form-grid-3">
-              <div class="form-group">
-                <label class="form-label">交易最小间隔 (秒)</label>
-                <input id="disperse-delay-min" type="number" min="0" value="1" class="input" />
-              </div>
-              <div class="form-group">
-                <label class="form-label">交易最大间隔 (秒)</label>
-                <input id="disperse-delay-max" type="number" min="0" value="3" class="input" />
-              </div>
-              <div class="form-group" style="justify-content: flex-end;">
-                <div class="toggle-row">
-                  <input id="disperse-dryrun" type="checkbox" checked />
-                  <label for="disperse-dryrun" style="font-size: 13px; cursor: pointer;">Dry-Run 模拟（不真实上链）</label>
+              <div class="form-grid" style="gap:10px;">
+                <div class="form-group">
+                  <label class="form-label">发送资产</label>
+                  <select id="disperse-asset" class="select"></select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">金额模式</label>
+                  <select id="disperse-amount-mode" class="select">
+                    <option value="fixed">每钱包固定金额</option>
+                    <option value="random">区间随机金额（防女巫）</option>
+                  </select>
                 </div>
               </div>
-            </div>
 
-            <div class="toolbar">
-              <button id="btn-run-disperse" class="btn btn-primary">🚀 开始批量分发</button>
-              <button id="btn-abort-disperse" class="btn btn-danger hidden">⏹️ 中止任务</button>
-            </div>
+              <div class="form-group" id="disperse-fixed-wrap">
+                <label class="form-label">每地址发送金额</label>
+                <input id="disperse-fixed-amount" type="text" value="0.01" class="input mono" />
+                <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+                  <button class="btn btn-xs disp-amt-preset" data-val="0.005">0.005</button>
+                  <button class="btn btn-xs disp-amt-preset" data-val="0.01">0.01</button>
+                  <button class="btn btn-xs disp-amt-preset" data-val="0.02">0.02</button>
+                  <button class="btn btn-xs disp-amt-preset" data-val="0.05">0.05</button>
+                  <button class="btn btn-xs disp-amt-preset" data-val="0.1">0.1</button>
+                </div>
+              </div>
 
+              <div id="disperse-random-wrap" class="form-grid-3 hidden" style="gap:10px;">
+                <div class="form-group">
+                  <label class="form-label">最小金额</label>
+                  <input id="disperse-min-amount" type="text" value="0.005" class="input input-sm mono" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">最大金额</label>
+                  <input id="disperse-max-amount" type="text" value="0.015" class="input input-sm mono" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">小数位</label>
+                  <input id="disperse-precision" type="number" min="1" max="8" value="5" class="input input-sm" />
+                </div>
+              </div>
+
+              <div class="form-grid" style="gap:10px;">
+                <div class="form-group">
+                  <label class="form-label">最小间隔 (秒)</label>
+                  <input id="disperse-delay-min" type="number" min="0" value="1" class="input input-sm" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">最大间隔 (秒)</label>
+                  <input id="disperse-delay-max" type="number" min="0" value="3" class="input input-sm" />
+                </div>
+              </div>
+
+              <div class="toolbar" style="margin-top:6px;">
+                <button id="btn-run-disperse" class="btn btn-primary" style="flex:1;padding:10px;">🚀 开始批量分发</button>
+                <button id="btn-abort-disperse" class="btn btn-danger hidden">⏹️ 中止</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
             <div class="progress-bar" style="margin-bottom: 12px;">
               <div id="disperse-progress" class="progress-fill"></div>
             </div>
-
             <div class="table-wrap">
               <table>
                 <thead>
@@ -1557,7 +1587,7 @@ a.explorer-link:hover {
                   </tr>
                 </thead>
                 <tbody id="disperse-result-body">
-                  <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">尚未执行分发任务</td></tr>
+                  <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">选好要分给几号钱包和金额后，点击「开始批量分发」</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1566,18 +1596,35 @@ a.explorer-link:hover {
 
         <!-- TAB 4: BATCH COLLECT (MANY -> 1) -->
         <section id="tab-collect" class="tab-panel hidden">
-          <div class="alert alert-info">
-            将把当前勾选的 <strong id="collect-source-count">0</strong> 个钱包中的余额批量归集到 <strong>1 个目标地址</strong>。归集原生币时会自动扣除 Gas 费用与你设置的保留金额。
+          <div id="collect-mode-banner" class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(245,158,11,0.4);">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span id="collect-mode-badge" class="tag tag-warning" style="font-size:12.5px;padding:4px 10px;">🟡 模拟归集模式（不扣真实资金）</span>
+              <span style="font-size:12.5px;color:var(--text-secondary);">待归集小号：<strong id="collect-source-count" style="color:var(--accent);">0</strong> 个</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button id="btn-col-mode-dry" class="btn btn-warning btn-sm">🟡 模拟归集</button>
+              <button id="btn-col-mode-live" class="btn btn-sm">🔴 切换实盘归集</button>
+              <input id="collect-dryrun" type="checkbox" checked class="hidden" />
+            </div>
           </div>
 
           <div class="card">
-            <div class="card-header">
-              <div class="card-title">批量归集配置 (多 → 1)</div>
+            <div style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+              <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                <span style="font-size:12.5px;color:var(--text-secondary);">选择要归集几号小号:</span>
+                <button class="btn btn-xs col-wallet-pick" data-n="5">前5</button>
+                <button class="btn btn-xs col-wallet-pick" data-n="10">前10</button>
+                <button class="btn btn-xs col-wallet-pick" data-n="ALL">全选小号</button>
+                <button id="btn-col-clear-pick" class="btn btn-xs">清空</button>
+                <input id="col-wallet-range" type="text" class="input input-sm mono" style="width:120px;padding:3px 7px;" placeholder="1,3,5-10" />
+                <button id="btn-col-apply-range" class="btn btn-xs btn-primary">确定</button>
+              </div>
+              <div id="col-wallet-chips" style="display:flex;flex-wrap:wrap;gap:5px;max-height:110px;overflow-y:auto;"></div>
             </div>
 
             <div class="form-grid">
               <div class="form-group">
-                <label class="form-label">目标归集地址（从现有钱包快速选择）</label>
+                <label class="form-label">目标归集地址（默认 👑 主钱包）</label>
                 <select id="collect-dest-select" class="select"></select>
               </div>
               <div class="form-group">
@@ -1595,22 +1642,13 @@ a.explorer-link:hover {
                 <label class="form-label">每钱包保留原生币 (防清零)</label>
                 <input id="collect-reserve" type="text" value="0.0002" class="input mono" />
               </div>
-              <div class="form-group" style="justify-content: flex-end;">
-                <div class="toggle-row">
-                  <input id="collect-dryrun" type="checkbox" checked />
-                  <label for="collect-dryrun" style="font-size: 13px; cursor: pointer;">Dry-Run 模拟（不真实上链）</label>
+              <div class="form-group">
+                <label class="form-label">交易随机间隔 (秒)</label>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <input id="collect-delay-min" type="number" min="0" value="1" class="input input-sm" style="flex:1;" />
+                  <span>~</span>
+                  <input id="collect-delay-max" type="number" min="0" value="3" class="input input-sm" style="flex:1;" />
                 </div>
-              </div>
-            </div>
-
-            <div class="form-grid">
-              <div class="form-group">
-                <label class="form-label">交易最小间隔 (秒)</label>
-                <input id="collect-delay-min" type="number" min="0" value="1" class="input" />
-              </div>
-              <div class="form-group">
-                <label class="form-label">交易最大间隔 (秒)</label>
-                <input id="collect-delay-max" type="number" min="0" value="3" class="input" />
               </div>
             </div>
 
@@ -4231,6 +4269,9 @@ a.explorer-link:hover {
       };
       renderChipsInto($('swap-wallet-chips'));
       renderChipsInto($('copy-wallet-chips'));
+      renderChipsInto($('disp-wallet-chips'));
+      renderChipsInto($('col-wallet-chips'));
+      if (typeof updateDisperseSummary === 'function') updateDisperseSummary();
     }
     window.renderSwapWalletChips = renderSwapWalletChips;
 
@@ -4245,6 +4286,8 @@ a.explorer-link:hover {
     };
     $('swap-wallet-chips').onclick = handleChipClick;
     if ($('copy-wallet-chips')) $('copy-wallet-chips').onclick = handleChipClick;
+    if ($('disp-wallet-chips')) $('disp-wallet-chips').onclick = handleChipClick;
+    if ($('col-wallet-chips')) $('col-wallet-chips').onclick = handleChipClick;
 
     function pickFirstNWallets(n) {
       state.selectedIds.clear();
@@ -4285,7 +4328,7 @@ a.explorer-link:hover {
       toast(`已精准选中 ${indices.size} 个指定编号小号`, 'success');
     }
 
-    document.querySelectorAll('.swap-wallet-pick, .copy-wallet-pick').forEach(btn => {
+    document.querySelectorAll('.swap-wallet-pick, .copy-wallet-pick, .disp-wallet-pick, .col-wallet-pick').forEach(btn => {
       btn.onclick = () => pickFirstNWallets(btn.dataset.n);
     });
     const clearPick = () => {
@@ -4296,10 +4339,16 @@ a.explorer-link:hover {
     };
     $('btn-swap-clear-pick').onclick = clearPick;
     if ($('btn-copy-clear-pick')) $('btn-copy-clear-pick').onclick = clearPick;
+    if ($('btn-disp-clear-pick')) $('btn-disp-clear-pick').onclick = clearPick;
+    if ($('btn-col-clear-pick')) $('btn-col-clear-pick').onclick = clearPick;
     $('btn-swap-apply-range').onclick = () => applyWalletRangeExpr('swap-wallet-range');
     $('swap-wallet-range').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyWalletRangeExpr('swap-wallet-range'); });
     if ($('btn-copy-apply-range')) $('btn-copy-apply-range').onclick = () => applyWalletRangeExpr('copy-wallet-range');
     if ($('copy-wallet-range')) $('copy-wallet-range').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyWalletRangeExpr('copy-wallet-range'); });
+    if ($('btn-disp-apply-range')) $('btn-disp-apply-range').onclick = () => applyWalletRangeExpr('disp-wallet-range');
+    if ($('disp-wallet-range')) $('disp-wallet-range').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyWalletRangeExpr('disp-wallet-range'); });
+    if ($('btn-col-apply-range')) $('btn-col-apply-range').onclick = () => applyWalletRangeExpr('col-wallet-range');
+    if ($('col-wallet-range')) $('col-wallet-range').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyWalletRangeExpr('col-wallet-range'); });
 
     // Quick amount / slippage / gas presets
     document.querySelectorAll('.swap-amt-preset').forEach(btn => {
@@ -4763,22 +4812,81 @@ a.explorer-link:hover {
     };
 
     // ==================== BATCH DISPERSE ====================
+    function updateDisperseSummary() {
+      const el = $('disperse-total-est');
+      if (!el) return;
+      const chain = getActiveChain();
+      const tokenAddr = $('disperse-asset')?.value;
+      const tok = tokenAddr ? getActiveTokens().find(t => t.address === tokenAddr) : null;
+      const sym = tok ? tok.symbol : chain.symbol;
+      const count = getSelectedWallets().length;
+      const isRand = $('disperse-amount-mode')?.value === 'random';
+      if (isRand) {
+        const lo = (Number($('disperse-min-amount')?.value) || 0) * count;
+        const hi = (Number($('disperse-max-amount')?.value) || 0) * count;
+        el.textContent = `预计共需 ${lo.toFixed(4)} ~ ${hi.toFixed(4)} ${sym} (+Gas)`;
+      } else {
+        const total = (Number($('disperse-fixed-amount')?.value) || 0) * count;
+        el.textContent = `预计共需 ${total.toFixed(4)} ${sym} (+Gas)`;
+      }
+    }
+    window.updateDisperseSummary = updateDisperseSummary;
+
+    function setDisperseLiveMode(isLive) {
+      $('disperse-dryrun').checked = !isLive;
+      if (isLive) {
+        $('disperse-mode-badge').className = 'tag tag-danger';
+        $('disperse-mode-badge').textContent = '🔴 实盘分发模式（真实链上转账）';
+        $('disperse-mode-banner').style.borderColor = 'rgba(239,68,68,0.55)';
+        $('btn-disp-mode-live').className = 'btn btn-danger btn-sm';
+        $('btn-disp-mode-dry').className = 'btn btn-sm';
+      } else {
+        $('disperse-mode-badge').className = 'tag tag-warning';
+        $('disperse-mode-badge').textContent = '🟡 模拟分发模式（不扣真实资金）';
+        $('disperse-mode-banner').style.borderColor = 'rgba(245,158,11,0.4)';
+        $('btn-disp-mode-dry').className = 'btn btn-warning btn-sm';
+        $('btn-disp-mode-live').className = 'btn btn-sm';
+      }
+    }
+    $('btn-disp-mode-dry').onclick = () => setDisperseLiveMode(false);
+    $('btn-disp-mode-live').onclick = () => { setDisperseLiveMode(true); toast('已切换为实盘分发模式', 'info'); };
+
+    document.querySelectorAll('.disp-amt-preset').forEach(btn => {
+      btn.onclick = () => {
+        $('disperse-amount-mode').value = 'fixed';
+        $('disperse-fixed-wrap').classList.remove('hidden');
+        $('disperse-random-wrap').classList.add('hidden');
+        $('disperse-fixed-amount').value = btn.dataset.val;
+        updateDisperseSummary();
+      };
+    });
+    ['disperse-fixed-amount', 'disperse-min-amount', 'disperse-max-amount', 'disperse-asset'].forEach(id => {
+      const el = $(id);
+      if (el) el.addEventListener('input', updateDisperseSummary);
+      if (el) el.addEventListener('change', updateDisperseSummary);
+    });
+
     $('disperse-amount-mode').onchange = (e) => {
       const isRand = e.target.value === 'random';
       $('disperse-fixed-wrap').classList.toggle('hidden', isRand);
       $('disperse-random-wrap').classList.toggle('hidden', !isRand);
+      updateDisperseSummary();
     };
 
     $('btn-run-disperse').onclick = async () => {
-      const targets = getSelectedWallets();
-      if (!targets.length) return toast('请先在「钱包总览」勾选目标钱包', 'error');
-
       let sourcePk = $('disperse-source-pk').value.trim();
+      let sourceAddr = '';
       if (!sourcePk) {
         const srcWallet = state.wallets.find(w => w.id === $('disperse-source-select').value);
         if (!srcWallet) return toast('请选择或输入资金源钱包', 'error');
         sourcePk = srcWallet.privateKey;
+        sourceAddr = srcWallet.address.toLowerCase();
+      } else {
+        try { sourceAddr = new ethers.Wallet(sourcePk.startsWith('0x') ? sourcePk : '0x' + sourcePk).address.toLowerCase(); } catch {}
       }
+      // Exclude the funding source wallet itself from targets to avoid self-transfer
+      const targets = getSelectedWallets().filter(w => w.address.toLowerCase() !== sourceAddr);
+      if (!targets.length) return toast('请先选择至少 1 个接收小号（不能与资金源相同）', 'error');
       const dryRun = $('disperse-dryrun').checked;
       if (!dryRun && !confirm(`即将真实上链向 ${targets.length} 个地址批量转账！确认继续？`)) return;
 
@@ -4850,6 +4958,25 @@ a.explorer-link:hover {
     $('btn-abort-disperse').onclick = () => state.activeAbortController && state.activeAbortController.abort();
 
     // ==================== BATCH COLLECT ====================
+    function setCollectLiveMode(isLive) {
+      $('collect-dryrun').checked = !isLive;
+      if (isLive) {
+        $('collect-mode-badge').className = 'tag tag-danger';
+        $('collect-mode-badge').textContent = '🔴 实盘归集模式（真实链上转账）';
+        $('collect-mode-banner').style.borderColor = 'rgba(239,68,68,0.55)';
+        $('btn-col-mode-live').className = 'btn btn-danger btn-sm';
+        $('btn-col-mode-dry').className = 'btn btn-sm';
+      } else {
+        $('collect-mode-badge').className = 'tag tag-warning';
+        $('collect-mode-badge').textContent = '🟡 模拟归集模式（不扣真实资金）';
+        $('collect-mode-banner').style.borderColor = 'rgba(245,158,11,0.4)';
+        $('btn-col-mode-dry').className = 'btn btn-warning btn-sm';
+        $('btn-col-mode-live').className = 'btn btn-sm';
+      }
+    }
+    $('btn-col-mode-dry').onclick = () => setCollectLiveMode(false);
+    $('btn-col-mode-live').onclick = () => { setCollectLiveMode(true); toast('已切换为实盘归集模式', 'info'); };
+
     $('collect-dest-select').onchange = (e) => {
       const w = state.wallets.find(x => x.id === e.target.value);
       if (w) $('collect-dest-address').value = w.address;
