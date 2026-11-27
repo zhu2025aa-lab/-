@@ -5181,7 +5181,7 @@ a.explorer-link:hover {
 
   function initAccessGate() {
     const gateEl = $('access-gate-screen');
-    if (!gateEl || !ACCESS_GATE_HASH || ACCESS_GATE_HASH === '1d6f5c19c5ab1c3eef4995fb981056b07676012fef6668359a0eee1324a9191e') {
+    if (!gateEl || !ACCESS_GATE_HASH || ACCESS_GATE_HASH.length !== 64) {
       if (gateEl) gateEl.classList.add('hidden');
       initLockScreen();
       return;
