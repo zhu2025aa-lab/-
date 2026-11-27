@@ -6,33 +6,34 @@
   <title>EVM 30+ 多钱包操控工作台</title>
   <style>
 :root {
-  --bg-root: #0b0f17;
-  --bg-panel: #111827;
-  --bg-card: #161f30;
-  --bg-elevated: #1e293b;
-  --bg-hover: #243247;
-  --border: #263449;
-  --border-strong: #364966;
+  --bg-root: #070b12;
+  --bg-panel: #0e1420;
+  --bg-card: #131c2c;
+  --bg-elevated: #1a2538;
+  --bg-hover: #22314a;
+  --border: #223047;
+  --border-strong: #324666;
 
-  --text-primary: #f1f5f9;
+  --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
 
   --accent: #38bdf8;
   --accent-hover: #0ea5e9;
-  --accent-soft: rgba(56, 189, 248, 0.12);
+  --accent-soft: rgba(56, 189, 248, 0.13);
   --success: #10b981;
-  --success-soft: rgba(16, 185, 129, 0.14);
+  --success-soft: rgba(16, 185, 129, 0.15);
   --warning: #f59e0b;
-  --warning-soft: rgba(245, 158, 11, 0.14);
-  --danger: #ef4444;
-  --danger-soft: rgba(239, 68, 68, 0.14);
+  --warning-soft: rgba(245, 158, 11, 0.15);
+  --danger: #f43f5e;
+  --danger-soft: rgba(244, 63, 94, 0.15);
   --purple: #a78bfa;
-  --purple-soft: rgba(167, 139, 250, 0.14);
+  --purple-soft: rgba(167, 139, 250, 0.15);
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-sm: 7px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-card: 0 6px 24px rgba(0, 0, 0, 0.28);
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
 }
@@ -316,10 +317,17 @@ html, body {
 }
 
 .stat-card {
-  background: var(--bg-card);
+  background: linear-gradient(180deg, rgba(26, 37, 56, 0.65), var(--bg-card));
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 14px 16px;
+  padding: 15px 18px;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.2s ease, transform 0.15s ease;
+}
+
+.stat-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
 }
 
 .stat-label {
@@ -329,9 +337,11 @@ html, body {
 }
 
 .stat-value {
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 700;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
 .stat-sub {
@@ -347,6 +357,7 @@ html, body {
   border-radius: var(--radius-md);
   padding: 18px;
   margin-bottom: 16px;
+  box-shadow: var(--shadow-card);
 }
 
 .card-header {
@@ -794,8 +805,29 @@ a.explorer-link:hover {
 <body>
   <div id="toast-container" class="toast-container"></div>
 
+  <!-- Site Access Password Gate -->
+  <div id="access-gate-screen" class="lock-screen">
+    <div class="lock-card">
+      <div class="lock-logo">
+        <div class="logo-badge">W30</div>
+        <div>
+          <div class="lock-title">访问验证</div>
+          <div class="lock-subtitle">请输入授权访问口令以进入工作台</div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">访问密码</label>
+        <input id="gate-pwd-input" type="password" class="input" placeholder="输入访问密码" autocomplete="off" />
+      </div>
+      <div id="gate-error-msg" style="font-size:12px;color:var(--danger);margin-bottom:10px;" class="hidden">访问密码错误，请重试</div>
+      <button id="btn-gate-enter" class="btn btn-primary" style="width: 100%; padding: 10px;">
+        验证并进入
+      </button>
+    </div>
+  </div>
+
   <!-- Lock / Onboarding Screen -->
-  <div id="lock-screen" class="lock-screen">
+  <div id="lock-screen" class="lock-screen hidden">
     <div class="lock-card">
       <div class="lock-logo">
         <div class="logo-badge">W30</div>
@@ -955,6 +987,27 @@ a.explorer-link:hover {
               <div class="stat-label">当前网络 Gas / 区块</div>
               <div class="stat-value" id="stat-gas">- Gwei</div>
               <div class="stat-sub" id="stat-block">Block: -</div>
+            </div>
+          </div>
+
+          <!-- Dedicated Main Wallet Card -->
+          <div id="main-wallet-card" class="card" style="border-color:rgba(245,158,11,0.45);background:linear-gradient(135deg, rgba(245,158,11,0.08), var(--bg-card));">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="tag tag-warning" style="font-weight:700;">👑 主资金钱包</span>
+                  <strong id="main-w-label" style="font-size:15px;">尚未设置主钱包</strong>
+                  <span id="main-w-addr" class="mono" style="font-size:12.5px;color:var(--text-secondary);cursor:pointer;"></span>
+                </div>
+                <div id="main-w-balances" style="font-size:12.5px;color:var(--text-secondary);margin-top:6px;">
+                  导入你自己的主钱包私钥（或从下方列表点 👑 指定），用于给 30 个小号分发 Gas 与归集资金（默认与小号隔离防误操作）
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="btn-import-main-wallet" class="btn btn-warning btn-sm">👑 导入 / 更换主钱包</button>
+                <button id="btn-main-go-disperse" class="btn btn-primary btn-sm hidden">📤 分发给小号</button>
+                <button id="btn-main-go-collect" class="btn btn-success btn-sm hidden">📥 归集到主钱包</button>
+              </div>
             </div>
           </div>
 
@@ -3227,6 +3280,38 @@ a.explorer-link:hover {
     return state.wallets.filter(w => state.selectedIds.has(w.id));
   }
 
+  function getMainWallet() {
+    return state.wallets.find(w => w.isMain) || null;
+  }
+
+  function getSubWallets() {
+    return state.wallets.filter(w => !w.isMain);
+  }
+
+  function renderMainWalletCard() {
+    const mainW = getMainWallet();
+    const chain = getActiveChain();
+    const activeToken = getActiveToken();
+    if (!mainW) {
+      $('main-w-label').textContent = '尚未设置主钱包';
+      $('main-w-addr').textContent = '';
+      $('main-w-addr').onclick = null;
+      $('main-w-balances').textContent = '点击右侧「导入 / 更换主钱包」导入你自己的私钥，或在下方列表中点 👑 将某个地址设为主钱包（默认与小号隔离防误操作）';
+      $('btn-main-go-disperse').classList.add('hidden');
+      $('btn-main-go-collect').classList.add('hidden');
+      return;
+    }
+    const b = state.balances[mainW.address];
+    const nativeTxt = b ? `${b.nativeFormatted} ${chain.symbol}` : `未刷新 (${chain.symbol})`;
+    const tokTxt = activeToken ? ` · ${b && b.tokenFormatted !== null ? b.tokenFormatted : '-'} ${activeToken.symbol}` : '';
+    $('main-w-label').textContent = mainW.label;
+    $('main-w-addr').textContent = `${mainW.address} (点击复制)`;
+    $('main-w-addr').onclick = () => copyText(mainW.address, '主钱包地址');
+    $('main-w-balances').innerHTML = `余额：<strong class="mono" style="color:var(--text-primary);">${esc(nativeTxt)}${esc(tokTxt)}</strong> · Nonce: <span class="mono">${b ? b.nonce : '-'}</span>`;
+    $('btn-main-go-disperse').classList.remove('hidden');
+    $('btn-main-go-collect').classList.remove('hidden');
+  }
+
   async function persistVault() {
     if (!state.password) return;
     await VaultCrypto.saveVault({ wallets: state.wallets }, state.password);
@@ -3358,11 +3443,20 @@ a.explorer-link:hover {
   }
 
   function renderWalletPickers() {
-    const options = state.wallets.map((w, i) =>
-      `<option value="${esc(w.id)}">#${i + 1} ${esc(w.label)} (${shortAddr(w.address)})</option>`
+    const mainW = getMainWallet();
+    const sorted = [...state.wallets].sort((a, b) => (b.isMain ? 1 : 0) - (a.isMain ? 1 : 0));
+    const options = sorted.map((w, i) =>
+      `<option value="${esc(w.id)}" ${w.isMain ? 'selected' : ''}>${w.isMain ? '👑 [主钱包] ' : '#' + (i + 1) + ' '}${esc(w.label)} (${shortAddr(w.address)})</option>`
     ).join('');
     $('disperse-source-select').innerHTML = options || '<option value="">暂无钱包</option>';
     $('collect-dest-select').innerHTML = `<option value="">-- 选择钱包作为归集目标 --</option>` + options;
+    if (mainW) {
+      $('disperse-source-select').value = mainW.id;
+      if (!$('collect-dest-address').value) {
+        $('collect-dest-select').value = mainW.id;
+        $('collect-dest-address').value = mainW.address;
+      }
+    }
   }
 
   function getFilteredWallets() {
@@ -3447,19 +3541,23 @@ a.explorer-link:hover {
     const allVisibleChecked = list.every(w => state.selectedIds.has(w.id));
     $('table-check-all').checked = allVisibleChecked;
 
-    tbody.innerHTML = list.map((w, idx) => {
+    const sortedList = [...list].sort((a, b) => (b.isMain ? 1 : 0) - (a.isMain ? 1 : 0));
+    let subIdx = 0;
+
+    tbody.innerHTML = sortedList.map((w) => {
       const checked = state.selectedIds.has(w.id);
       const b = state.balances[w.address];
       const nativeTxt = b ? b.nativeFormatted : '-';
       const tokenTxt = activeToken ? (b && b.tokenFormatted !== null ? b.tokenFormatted : '-') : '-';
       const nonceTxt = b ? b.nonce : '-';
       const explorerUrl = chain.explorer ? `${chain.explorer}/address/${w.address}` : '#';
+      const idxCell = w.isMain ? '<span class="tag tag-warning">👑</span>' : (++subIdx);
 
-      return `<tr class="${checked ? 'selected-row' : ''}" data-id="${esc(w.id)}">
+      return `<tr class="${checked ? 'selected-row' : ''}" data-id="${esc(w.id)}" style="${w.isMain ? 'background:rgba(245,158,11,0.07);' : ''}">
         <td><input type="checkbox" class="row-check" data-id="${esc(w.id)}" ${checked ? 'checked' : ''} /></td>
-        <td class="mono" style="color:var(--text-muted);">${idx + 1}</td>
-        <td><strong>${esc(w.label)}</strong></td>
-        <td><span class="tag tag-accent">${esc(w.group || '默认分组')}</span></td>
+        <td class="mono" style="color:var(--text-muted);">${idxCell}</td>
+        <td><strong>${esc(w.label)}</strong>${w.isMain ? ' <span class="tag tag-warning" style="margin-left:4px;">主钱包</span>' : ''}</td>
+        <td><span class="tag ${w.isMain ? 'tag-warning' : 'tag-accent'}">${esc(w.group || '默认分组')}</span></td>
         <td class="mono">
           <span class="copy-addr" data-addr="${esc(w.address)}" style="cursor:pointer;" title="点击复制完整地址: ${esc(w.address)}">${shortAddr(w.address)}</span>
           ${chain.explorer ? `<a class="explorer-link" href="${esc(explorerUrl)}" target="_blank" rel="noopener" title="在区块浏览器查看" style="margin-left:6px;font-size:11px;">↗</a>` : ''}
@@ -3469,6 +3567,7 @@ a.explorer-link:hover {
         <td class="mono" style="color:var(--text-secondary);">${esc(nonceTxt)}</td>
         <td style="color:var(--text-secondary);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(w.note || '')}">${esc(w.note || '-')}</td>
         <td style="text-align:right;white-space:nowrap;">
+          <button class="btn btn-ghost btn-xs btn-set-main" data-id="${esc(w.id)}" title="${w.isMain ? '取消主钱包标记' : '设为主资金钱包'}">👑</button>
           <button class="btn btn-ghost btn-xs btn-edit-wallet" data-id="${esc(w.id)}" title="编辑标签/分组/备注">✏️</button>
           <button class="btn btn-ghost btn-xs btn-reveal-pk" data-id="${esc(w.id)}" title="查看私钥">🔑</button>
           <button class="btn btn-ghost btn-xs btn-del-wallet" data-id="${esc(w.id)}" title="删除" style="color:var(--danger);">✕</button>
@@ -3511,6 +3610,7 @@ a.explorer-link:hover {
 
   function renderAll() {
     renderChainSelectors();
+    renderMainWalletCard();
     renderGroupFilter();
     renderWalletTable();
     renderWalletPickers();
@@ -3562,6 +3662,7 @@ a.explorer-link:hover {
         }
       });
       const errCount = results.filter(r => r.error).length;
+      renderMainWalletCard();
       renderWalletTable();
       renderStats();
       addLog(`余额刷新完成：成功 ${results.length - errCount}，失败 ${errCount}`, errCount ? 'warn' : 'success');
@@ -3741,6 +3842,7 @@ a.explorer-link:hover {
     };
     $('token-select').onchange = (e) => {
       state.activeTokenAddress = e.target.value;
+      renderMainWalletCard();
       renderWalletTable();
       renderStats();
     };
@@ -3754,21 +3856,106 @@ a.explorer-link:hover {
     $('table-check-all').onchange = (e) => {
       const visible = getFilteredWallets();
       visible.forEach(w => e.target.checked ? state.selectedIds.add(w.id) : state.selectedIds.delete(w.id));
+      renderMainWalletCard();
       renderWalletTable();
       renderStats();
     };
     $('btn-select-all').onclick = () => {
-      getFilteredWallets().forEach(w => state.selectedIds.add(w.id));
+      getFilteredWallets().filter(w => !w.isMain).forEach(w => state.selectedIds.add(w.id));
+      renderMainWalletCard();
       renderWalletTable();
       renderStats();
+      toast('已全选小号（默认跳过主钱包以防误操作）', 'info');
+    };
+
+    // Main Wallet card actions
+    $('btn-import-main-wallet').onclick = () => {
+      openModal(
+        '👑 导入 / 设置主资金钱包',
+        `<div class="alert alert-info">导入的主钱包会独立置顶显示，默认作为分发资金源与归集接收地址，不参与小号批量全选，防止误操作。</div>
+        <div class="form-group">
+          <label class="form-label">主钱包名称</label>
+          <input id="main-imp-label" class="input" value="主资金钱包" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">主钱包私钥 (0x...)</label>
+          <input id="main-imp-pk" type="password" class="input mono" placeholder="粘贴你的主钱包私钥" />
+        </div>`,
+        [
+          { text: '取消', onClick: closeModal },
+          {
+            text: '加密保存为主钱包',
+            cls: 'btn-warning',
+            onClick: async () => {
+              let pk = ($('main-imp-pk').value || '').trim();
+              const label = ($('main-imp-label').value || '').trim() || '主资金钱包';
+              if (!pk.startsWith('0x') && /^[0-9a-fA-F]{64}$/.test(pk)) pk = '0x' + pk;
+              try {
+                const w = new ethers.Wallet(pk);
+                state.wallets.forEach(x => { x.isMain = false; });
+                const existing = state.wallets.find(x => x.address.toLowerCase() === w.address.toLowerCase());
+                if (existing) {
+                  existing.isMain = true;
+                  existing.label = label;
+                  existing.group = '主钱包';
+                  state.selectedIds.delete(existing.id);
+                } else {
+                  state.wallets.unshift({
+                    id: `main_${Date.now()}`,
+                    label,
+                    group: '主钱包',
+                    address: w.address,
+                    privateKey: w.privateKey,
+                    isMain: true,
+                    note: '主资金钱包',
+                    createdAt: new Date().toISOString()
+                  });
+                }
+                await persistVault();
+                closeModal();
+                renderAll();
+                addLog(`已设置主资金钱包: ${label} (${w.address})`, 'success');
+                toast('主钱包设置成功', 'success');
+              } catch {
+                toast('私钥格式无效，请检查后重试', 'error');
+              }
+            }
+          }
+        ]
+      );
+    };
+
+    $('btn-main-go-disperse').onclick = () => {
+      const mainW = getMainWallet();
+      if (!mainW) return;
+      state.selectedIds.clear();
+      getSubWallets().forEach(w => state.selectedIds.add(w.id));
+      renderAll();
+      $('disperse-source-select').value = mainW.id;
+      document.querySelector('.nav-item[data-tab="disperse"]').click();
+      toast('已选中主钱包作为资金源、全部小号作为接收目标', 'info');
+    };
+
+    $('btn-main-go-collect').onclick = () => {
+      const mainW = getMainWallet();
+      if (!mainW) return;
+      state.selectedIds.clear();
+      getSubWallets().forEach(w => state.selectedIds.add(w.id));
+      renderAll();
+      $('collect-dest-select').value = mainW.id;
+      $('collect-dest-address').value = mainW.address;
+      document.querySelector('.nav-item[data-tab="collect"]').click();
+      toast('已填入主钱包为归集目标、全部小号为归集源', 'info');
     };
     $('btn-select-none').onclick = () => {
       state.selectedIds.clear();
+      renderMainWalletCard();
       renderWalletTable();
       renderStats();
     };
     $('btn-select-invert').onclick = () => {
       getFilteredWallets().forEach(w => state.selectedIds.has(w.id) ? state.selectedIds.delete(w.id) : state.selectedIds.add(w.id));
+      renderMainWalletCard();
       renderWalletTable();
       renderStats();
     };
@@ -3780,6 +3967,7 @@ a.explorer-link:hover {
         if (!b || b.error) return;
         if (b.nativeWei > 0n || (activeToken && b.tokenRaw > 0n)) state.selectedIds.add(w.id);
       });
+      renderMainWalletCard();
       renderWalletTable();
       renderStats();
       toast(`已选中 ${state.selectedIds.size} 个有余额地址`, 'info');
@@ -3843,6 +4031,21 @@ a.explorer-link:hover {
       }
       const copyEl = e.target.closest('.copy-addr');
       if (copyEl) return copyText(copyEl.dataset.addr, '钱包地址');
+
+      const setMainBtn = e.target.closest('.btn-set-main');
+      if (setMainBtn) {
+        const id = setMainBtn.dataset.id;
+        const target = state.wallets.find(x => x.id === id);
+        if (!target) return;
+        const nextVal = !target.isMain;
+        state.wallets.forEach(x => { x.isMain = false; });
+        target.isMain = nextVal;
+        if (nextVal) state.selectedIds.delete(target.id);
+        await persistVault();
+        renderAll();
+        toast(nextVal ? `已将「${target.label}」设为主资金钱包` : '已取消主钱包标记', 'success');
+        return;
+      }
 
       const editBtn = e.target.closest('.btn-edit-wallet');
       if (editBtn) return openEditWalletModal(editBtn.dataset.id);
@@ -4005,7 +4208,7 @@ a.explorer-link:hover {
       toast('已切换为 BSC 主网实盘模式，请谨慎操作！', 'info');
     };
 
-    // Visual wallet #1..#N chip selector & range expression parser (shared by Swap & Copy-Trade)
+    // Visual wallet #1..#N chip selector & range expression parser (Main Wallet separated with 👑)
     function renderSwapWalletChips() {
       const renderChipsInto = (box) => {
         if (!box) return;
@@ -4013,10 +4216,18 @@ a.explorer-link:hover {
           box.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">暂无钱包</span>';
           return;
         }
-        box.innerHTML = state.wallets.map((w, i) => {
+        const mainW = getMainWallet();
+        const subs = getSubWallets();
+        let html = '';
+        if (mainW) {
+          const active = state.selectedIds.has(mainW.id);
+          html += `<button class="btn btn-xs mono swap-chip-btn ${active ? 'btn-warning' : ''}" style="border-color:rgba(245,158,11,0.5);" data-id="${esc(mainW.id)}" title="👑 主钱包 ${esc(mainW.label)} (${esc(mainW.address)})">👑主</button>`;
+        }
+        html += subs.map((w, i) => {
           const active = state.selectedIds.has(w.id);
           return `<button class="btn btn-xs mono swap-chip-btn ${active ? 'btn-primary' : ''}" data-id="${esc(w.id)}" title="#${i + 1} ${esc(w.label)} (${esc(w.address)})">#${i + 1}</button>`;
         }).join('');
+        box.innerHTML = html;
       };
       renderChipsInto($('swap-wallet-chips'));
       renderChipsInto($('copy-wallet-chips'));
@@ -4028,6 +4239,7 @@ a.explorer-link:hover {
       if (!btn) return;
       const id = btn.dataset.id;
       state.selectedIds.has(id) ? state.selectedIds.delete(id) : state.selectedIds.add(id);
+      renderMainWalletCard();
       renderWalletTable();
       renderStats();
     };
@@ -4036,16 +4248,19 @@ a.explorer-link:hover {
 
     function pickFirstNWallets(n) {
       state.selectedIds.clear();
-      const limit = n === 'ALL' ? state.wallets.length : Math.min(state.wallets.length, Math.max(1, parseInt(n, 10) || 1));
-      for (let i = 0; i < limit; i++) state.selectedIds.add(state.wallets[i].id);
+      const subs = getSubWallets();
+      const limit = n === 'ALL' ? subs.length : Math.min(subs.length, Math.max(1, parseInt(n, 10) || 1));
+      for (let i = 0; i < limit; i++) state.selectedIds.add(subs[i].id);
+      renderMainWalletCard();
       renderWalletTable();
       renderStats();
-      toast(`已选中 ${state.selectedIds.size} 个钱包`, 'info');
+      toast(`已选中 ${state.selectedIds.size} 个小号（跳过主钱包防误操作）`, 'info');
     }
 
     function applyWalletRangeExpr(inputId = 'swap-wallet-range') {
       const expr = ($(inputId)?.value || '').trim();
-      if (!expr) return toast('请输入钱包编号，例如 1,3,5-10', 'error');
+      if (!expr) return toast('请输入小号编号，例如 1,3,5-10', 'error');
+      const subs = getSubWallets();
       const tokens = expr.split(/[,，\s]+/).filter(Boolean);
       const indices = new Set();
       tokens.forEach(tok => {
@@ -4053,20 +4268,21 @@ a.explorer-link:hover {
           const [a, b] = tok.split('-').map(x => parseInt(x, 10));
           if (!isNaN(a) && !isNaN(b)) {
             const lo = Math.max(1, Math.min(a, b));
-            const hi = Math.min(state.wallets.length, Math.max(a, b));
+            const hi = Math.min(subs.length, Math.max(a, b));
             for (let k = lo; k <= hi; k++) indices.add(k);
           }
         } else {
           const num = parseInt(tok, 10);
-          if (!isNaN(num) && num >= 1 && num <= state.wallets.length) indices.add(num);
+          if (!isNaN(num) && num >= 1 && num <= subs.length) indices.add(num);
         }
       });
-      if (!indices.size) return toast(`未匹配到有效钱包编号（当前共 ${state.wallets.length} 个钱包）`, 'error');
+      if (!indices.size) return toast(`未匹配到有效小号编号（当前共 ${subs.length} 个小号）`, 'error');
       state.selectedIds.clear();
-      indices.forEach(num => state.selectedIds.add(state.wallets[num - 1].id));
+      indices.forEach(num => state.selectedIds.add(subs[num - 1].id));
+      renderMainWalletCard();
       renderWalletTable();
       renderStats();
-      toast(`已精准选中 ${indices.size} 个指定编号钱包`, 'success');
+      toast(`已精准选中 ${indices.size} 个指定编号小号`, 'success');
     }
 
     document.querySelectorAll('.swap-wallet-pick, .copy-wallet-pick').forEach(btn => {
@@ -4074,6 +4290,7 @@ a.explorer-link:hover {
     });
     const clearPick = () => {
       state.selectedIds.clear();
+      renderMainWalletCard();
       renderWalletTable();
       renderStats();
     };
@@ -4952,9 +5169,53 @@ a.explorer-link:hover {
     $('modal-backdrop').onclick = (e) => { if (e.target === $('modal-backdrop')) closeModal(); };
   }
 
+  // ==================== ACCESS PASSWORD GATE ====================
+  const ACCESS_GATE_SALT = 'w30_gate_2026:';
+  const ACCESS_GATE_HASH = '1d6f5c19c5ab1c3eef4995fb981056b07676012fef6668359a0eee1324a9191e';
+  const ACCESS_GATE_SESSION_KEY = 'w30_access_gate_ok_v1';
+
+  async function sha256Hex(str) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function initAccessGate() {
+    const gateEl = $('access-gate-screen');
+    if (!gateEl || !ACCESS_GATE_HASH || ACCESS_GATE_HASH === '1d6f5c19c5ab1c3eef4995fb981056b07676012fef6668359a0eee1324a9191e') {
+      if (gateEl) gateEl.classList.add('hidden');
+      initLockScreen();
+      return;
+    }
+    if (sessionStorage.getItem(ACCESS_GATE_SESSION_KEY) === ACCESS_GATE_HASH) {
+      gateEl.classList.add('hidden');
+      initLockScreen();
+      return;
+    }
+    gateEl.classList.remove('hidden');
+    $('lock-screen').classList.add('hidden');
+    $('app-shell').classList.add('hidden');
+    setTimeout(() => $('gate-pwd-input')?.focus(), 50);
+
+    const verifyGate = async () => {
+      const val = ($('gate-pwd-input').value || '').trim();
+      const hashed = await sha256Hex(ACCESS_GATE_SALT + val);
+      if (hashed === ACCESS_GATE_HASH) {
+        sessionStorage.setItem(ACCESS_GATE_SESSION_KEY, ACCESS_GATE_HASH);
+        $('gate-error-msg').classList.add('hidden');
+        gateEl.classList.add('hidden');
+        initLockScreen();
+      } else {
+        $('gate-error-msg').classList.remove('hidden');
+        $('gate-pwd-input').select();
+      }
+    };
+    $('btn-gate-enter').onclick = verifyGate;
+    $('gate-pwd-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') verifyGate(); });
+  }
+
   // Boot
   bindEvents();
-  initLockScreen();
+  initAccessGate();
 })();
 
 </script>
