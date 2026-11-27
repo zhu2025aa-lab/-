@@ -1,0 +1,4962 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVM 30+ 多钱包操控工作台</title>
+  <style>
+:root {
+  --bg-root: #0b0f17;
+  --bg-panel: #111827;
+  --bg-card: #161f30;
+  --bg-elevated: #1e293b;
+  --bg-hover: #243247;
+  --border: #263449;
+  --border-strong: #364966;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  --accent: #38bdf8;
+  --accent-hover: #0ea5e9;
+  --accent-soft: rgba(56, 189, 248, 0.12);
+  --success: #10b981;
+  --success-soft: rgba(16, 185, 129, 0.14);
+  --warning: #f59e0b;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+  --purple: #a78bfa;
+  --purple-soft: rgba(167, 139, 250, 0.14);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg-root);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-root);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Lock Screen */
+.lock-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.08), transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(16, 185, 129, 0.07), transparent 45%),
+    var(--bg-root);
+}
+
+.lock-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 32px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+
+.lock-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.logo-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #0ea5e9, #10b981);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 18px;
+  color: #06131c;
+  flex-shrink: 0;
+}
+
+.lock-title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.lock-subtitle {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.security-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--success-soft);
+  color: var(--success);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  margin-bottom: 18px;
+}
+
+/* App Shell */
+.app-shell {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.sidebar {
+  width: 236px;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.sidebar-header {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sidebar-header .logo-badge {
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+  border-radius: 9px;
+}
+
+.brand-name {
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.2px;
+}
+
+.brand-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.sidebar-nav {
+  padding: 12px 10px;
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-section-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  padding: 10px 10px 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  font-size: 13.5px;
+  transition: all 0.15s ease;
+}
+
+.nav-item:hover {
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.nav-item.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: rgba(56, 189, 248, 0.25);
+  font-weight: 600;
+}
+
+.nav-badge {
+  margin-left: auto;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+
+.nav-item.active .nav-badge {
+  background: rgba(56, 189, 248, 0.22);
+  color: var(--accent);
+}
+
+.sidebar-footer {
+  padding: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Main Area */
+.main-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.topbar {
+  height: 58px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.topbar-left, .topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rpc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding: 5px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.status-dot.online { background: var(--success); box-shadow: 0 0 8px var(--success); }
+.status-dot.offline { background: var(--danger); }
+.status-dot.loading { background: var(--warning); }
+
+.content-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+/* Stat Cards */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.stat-value {
+  font-size: 20px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+
+.stat-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* Cards & Panels */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  margin-bottom: 16px;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.card-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.card-desc {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+/* Controls & Forms */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.form-label {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.input, .select, .textarea {
+  background: var(--bg-root);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  padding: 8px 11px;
+  font-size: 13.5px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.input:focus, .select:focus, .textarea:focus {
+  border-color: var(--accent);
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 96px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.input-sm, .select-sm {
+  padding: 5px 9px;
+  font-size: 12.5px;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #06131c;
+  font-weight: 600;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn-success {
+  background: var(--success);
+  border-color: var(--success);
+  color: #042117;
+  font-weight: 600;
+}
+.btn-success:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.btn-warning {
+  background: var(--warning-soft);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: var(--warning);
+}
+.btn-warning:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.22);
+}
+
+.btn-danger {
+  background: var(--danger-soft);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: var(--danger);
+}
+.btn-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.24);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.btn-sm {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.btn-xs {
+  padding: 3px 7px;
+  font-size: 11.5px;
+}
+
+/* Toolbar */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.toolbar-spacer {
+  flex: 1;
+}
+
+/* Table */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+thead th {
+  text-align: left;
+  padding: 10px 12px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+tbody td {
+  padding: 9px 12px;
+  border-bottom: 1px solid rgba(38, 52, 73, 0.55);
+  vertical-align: middle;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+tbody tr:hover {
+  background: rgba(36, 50, 71, 0.45);
+}
+
+tbody tr.selected-row {
+  background: rgba(56, 189, 248, 0.08);
+}
+
+/* Tags / Badges */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+
+.tag-accent { background: var(--accent-soft); color: var(--accent); border-color: rgba(56, 189, 248, 0.3); }
+.tag-success { background: var(--success-soft); color: var(--success); border-color: rgba(16, 185, 129, 0.3); }
+.tag-warning { background: var(--warning-soft); color: var(--warning); border-color: rgba(245, 158, 11, 0.3); }
+.tag-danger { background: var(--danger-soft); color: var(--danger); border-color: rgba(239, 68, 68, 0.3); }
+.tag-purple { background: var(--purple-soft); color: var(--purple); border-color: rgba(167, 139, 250, 0.3); }
+
+/* Toggle Switch */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-root);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Alert banners */
+.alert {
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  margin-bottom: 14px;
+  border: 1px solid transparent;
+}
+.alert-info { background: var(--accent-soft); border-color: rgba(56, 189, 248, 0.3); color: #bae6fd; }
+.alert-warning { background: var(--warning-soft); border-color: rgba(245, 158, 11, 0.35); color: #fde68a; }
+.alert-danger { background: var(--danger-soft); border-color: rgba(239, 68, 68, 0.35); color: #fecaca; }
+.alert-success { background: var(--success-soft); border-color: rgba(16, 185, 129, 0.35); color: #a7f3d0; }
+
+/* Bottom Log Console */
+.log-console {
+  background: #080c12;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  height: 190px;
+  transition: height 0.2s ease;
+}
+
+.log-console.collapsed {
+  height: 36px;
+}
+
+.log-header {
+  height: 36px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.log-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.log-line {
+  display: flex;
+  gap: 8px;
+  word-break: break-all;
+}
+
+.log-time { color: var(--text-muted); flex-shrink: 0; }
+.log-info { color: #cbd5e1; }
+.log-success { color: var(--success); }
+.log-warn { color: var(--warning); }
+.log-error { color: var(--danger); }
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 7, 12, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.modal-box {
+  width: 100%;
+  max-width: 520px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Toast */
+.toast-container {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toast {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 13px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  max-width: 340px;
+}
+.toast.success { border-left: 3px solid var(--success); }
+.toast.error { border-left: 3px solid var(--danger); }
+.toast.info { border-left: 3px solid var(--accent); }
+
+/* Progress Bar */
+.progress-bar {
+  width: 100%;
+  height: 8px;
+  background: var(--bg-root);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--success));
+  width: 0%;
+  transition: width 0.25s ease;
+}
+
+a.explorer-link {
+  color: var(--accent);
+  text-decoration: none;
+}
+a.explorer-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 1024px) {
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .form-grid, .form-grid-3 { grid-template-columns: 1fr; }
+}
+
+</style>
+  <script>
+    // Multi-CDN loader for ethers v6 UMD so it works reliably from file:// or localhost
+    (function loadEthers() {
+      const urls = [
+        'https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js',
+        'https://unpkg.com/ethers@6.13.4/dist/ethers.umd.min.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js'
+      ];
+      let idx = 0;
+      function tryNext() {
+        if (window.ethers) {
+          window.dispatchEvent(new Event('ethers-ready'));
+          return;
+        }
+        if (idx >= urls.length) {
+          window.dispatchEvent(new CustomEvent('ethers-failed'));
+          return;
+        }
+        const s = document.createElement('script');
+        s.src = urls[idx++];
+        s.async = false;
+        s.onload = () => {
+          if (window.ethers) window.dispatchEvent(new Event('ethers-ready'));
+          else tryNext();
+        };
+        s.onerror = tryNext;
+        document.head.appendChild(s);
+      }
+      tryNext();
+    })();
+  </script>
+</head>
+<body>
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Lock / Onboarding Screen -->
+  <div id="lock-screen" class="lock-screen">
+    <div class="lock-card">
+      <div class="lock-logo">
+        <div class="logo-badge">W30</div>
+        <div>
+          <div class="lock-title">EVM 多钱包操控工作台</div>
+          <div class="lock-subtitle">本地加密保险库 · 支持 30+ 地址批量管控</div>
+        </div>
+      </div>
+
+      <div class="security-pill">
+        <span>🔒</span>
+        <span>PBKDF2 + AES-256-GCM 纯本地加密 · 私钥永不上传</span>
+      </div>
+
+      <div id="ethers-loading-banner" class="alert alert-info hidden">
+        正在加载 Ethers.js v6 引擎...
+      </div>
+
+      <!-- First-time setup view -->
+      <div id="vault-create-view" class="hidden">
+        <div class="form-group">
+          <label class="form-label">设置主密码（至少 6 位，用于加密本地私钥）</label>
+          <input id="create-pwd" type="password" class="input" placeholder="输入主密码" autocomplete="new-password" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">确认主密码</label>
+          <input id="create-pwd-confirm" type="password" class="input" placeholder="再次输入主密码" autocomplete="new-password" />
+        </div>
+        <div class="toggle-row" style="margin-bottom: 14px;">
+          <input id="create-auto-30" type="checkbox" checked />
+          <label for="create-auto-30" style="font-size: 13px; cursor: pointer;">
+            创建后立即自动生成 <strong>30 个钱包地址</strong>（可随时新增/导入/删除）
+          </label>
+        </div>
+        <button id="btn-create-vault" class="btn btn-primary" style="width: 100%; padding: 10px;">
+          创建本地保险库并进入工作台
+        </button>
+        <div style="margin-top: 12px; text-align: center;">
+          <button id="btn-restore-from-lock" class="btn btn-ghost btn-sm">从加密备份文件 (.json) 恢复</button>
+          <input id="lock-restore-file" type="file" accept=".json" class="hidden" />
+        </div>
+      </div>
+
+      <!-- Existing vault unlock view -->
+      <div id="vault-unlock-view" class="hidden">
+        <div class="form-group">
+          <label class="form-label">输入主密码解锁保险库</label>
+          <input id="unlock-pwd" type="password" class="input" placeholder="输入主密码" autocomplete="current-password" />
+        </div>
+        <button id="btn-unlock-vault" class="btn btn-primary" style="width: 100%; padding: 10px;">
+          解锁工作台
+        </button>
+        <div style="margin-top: 12px; display: flex; justify-content: space-between;">
+          <button id="btn-restore-from-unlock" class="btn btn-ghost btn-sm">导入备份替换</button>
+          <button id="btn-reset-vault-lock" class="btn btn-ghost btn-sm" style="color: var(--danger);">清空重置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workbench App Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo-badge">W30</div>
+        <div>
+          <div class="brand-name">Wallet Workbench</div>
+          <div class="brand-sub">EVM 批量操控台</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">钱包管理</div>
+        <button class="nav-item active" data-tab="wallets">
+          <span>📋</span><span>钱包总览</span>
+          <span id="nav-wallet-count" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" data-tab="create">
+          <span>➕</span><span>批量生成 / 导入</span>
+        </button>
+
+        <div class="nav-section-label">批量操控</div>
+        <button class="nav-item" data-tab="swap">
+          <span>💱</span><span>批量买卖 (Swap)</span>
+        </button>
+        <button class="nav-item" data-tab="copytrade">
+          <span>🎯</span><span>聪明钱跟单</span>
+          <span id="nav-copy-badge" class="nav-badge">停止</span>
+        </button>
+        <button class="nav-item" data-tab="disperse">
+          <span>📤</span><span>批量分发 (1→多)</span>
+        </button>
+        <button class="nav-item" data-tab="collect">
+          <span>📥</span><span>批量归集 (多→1)</span>
+        </button>
+        <button class="nav-item" data-tab="contract">
+          <span>⚡</span><span>批量合约 / 签名</span>
+        </button>
+
+        <div class="nav-section-label">系统配置</div>
+        <button class="nav-item" data-tab="networks">
+          <span>🌐</span><span>网络与代币</span>
+        </button>
+        <button class="nav-item" data-tab="security">
+          <span>🛡️</span><span>备份与安全</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div style="font-size: 11.5px; color: var(--text-muted); display: flex; justify-content: space-between;">
+          <span>已勾选钱包</span>
+          <strong id="sidebar-selected-count" style="color: var(--accent);">0</strong>
+        </div>
+        <button id="btn-lock-app" class="btn btn-sm" style="width: 100%;">🔒 锁定保险库</button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <!-- Topbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <select id="chain-select" class="select select-sm" style="min-width: 195px;"></select>
+          <select id="token-select" class="select select-sm" style="min-width: 135px;"></select>
+          <div class="rpc-status" id="rpc-status-box" title="点击重新检测 RPC 节点延迟与 Gas">
+            <span id="rpc-dot" class="status-dot"></span>
+            <span id="rpc-status-text">未检测</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button id="btn-refresh-balances" class="btn btn-primary btn-sm">🔄 批量刷新余额</button>
+        </div>
+      </header>
+
+      <!-- Scrollable Tab Content -->
+      <main class="content-scroll">
+        <!-- TAB 1: WALLETS OVERVIEW -->
+        <section id="tab-wallets" class="tab-panel">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">钱包总数 / 已选中</div>
+              <div class="stat-value"><span id="stat-total-wallets">0</span> <span style="font-size:14px;color:var(--accent);">/ <span id="stat-selected-wallets">0</span></span></div>
+              <div class="stat-sub" id="stat-groups-info">分组: 0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">原生币总余额 (<span id="stat-native-symbol">ETH</span>)</div>
+              <div class="stat-value" id="stat-native-total">0</div>
+              <div class="stat-sub" id="stat-native-nonzero">有余额地址: 0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">当前代币总余额 (<span id="stat-token-symbol">未选择</span>)</div>
+              <div class="stat-value" id="stat-token-total">-</div>
+              <div class="stat-sub" id="stat-token-sub">可在顶部切换 ERC20</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">当前网络 Gas / 区块</div>
+              <div class="stat-value" id="stat-gas">- Gwei</div>
+              <div class="stat-sub" id="stat-block">Block: -</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="toolbar">
+              <input id="wallet-search" type="text" class="input input-sm" placeholder="搜索标签 / 地址 / 备注..." style="width: 220px;" />
+              <select id="group-filter" class="select select-sm" style="width: 140px;">
+                <option value="ALL">全部分组</option>
+              </select>
+              <button id="btn-select-all" class="btn btn-xs">全选当前</button>
+              <button id="btn-select-none" class="btn btn-xs">取消全选</button>
+              <button id="btn-select-invert" class="btn btn-xs">反选</button>
+              <button id="btn-select-nonzero" class="btn btn-xs">选有余额</button>
+              <div class="toolbar-spacer"></div>
+              <button id="btn-batch-group" class="btn btn-xs">🏷️ 批量改分组</button>
+              <button id="btn-copy-addresses" class="btn btn-xs">📋 复制选中地址</button>
+              <button id="btn-batch-delete" class="btn btn-danger btn-xs">🗑️ 删除选中</button>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width: 36px;"><input id="table-check-all" type="checkbox" /></th>
+                    <th style="width: 48px;">#</th>
+                    <th>标签</th>
+                    <th>分组</th>
+                    <th>钱包地址</th>
+                    <th>原生币余额</th>
+                    <th id="col-token-header">ERC20 余额</th>
+                    <th>Nonce</th>
+                    <th>备注</th>
+                    <th style="text-align: right;">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="wallet-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: GENERATE / IMPORT -->
+        <section id="tab-create" class="tab-panel hidden">
+          <div class="form-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">一键批量生成钱包</div>
+                  <div class="card-desc">默认生成 30 个全新 EVM 地址，立即加密存入本地保险库</div>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label">生成数量</label>
+                  <input id="gen-count" type="number" min="1" max="200" value="30" class="input" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">生成模式</label>
+                  <select id="gen-mode" class="select">
+                    <option value="random">独立随机私钥（防关联推荐）</option>
+                    <option value="hd">单一助记词 HD 派生 (m/44'/60'/0'/0/i)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label">名称前缀</label>
+                  <input id="gen-prefix" type="text" value="Wallet" class="input" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">归属分组</label>
+                  <input id="gen-group" type="text" value="主号组" class="input" />
+                </div>
+              </div>
+              <button id="btn-generate-wallets" class="btn btn-primary" style="width: 100%;">⚡ 立即批量生成</button>
+
+              <div id="gen-mnemonic-box" class="alert alert-warning hidden" style="margin-top: 14px;">
+                <div style="font-weight: 600; margin-bottom: 6px;">⚠️ 请务必离线抄写保存本次 HD 助记词（仅显示一次）：</div>
+                <div id="gen-mnemonic-text" class="mono" style="word-break: break-word; background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px;"></div>
+                <button id="btn-copy-gen-mnemonic" class="btn btn-xs" style="margin-top: 8px;">复制助记词</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">从助记词批量派生导入</div>
+                  <div class="card-desc">输入已有 12/24 位助记词，批量派生 30 个标准以太坊地址</div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">助记词 (12 或 24 个英文单词，空格分隔)</label>
+                <textarea id="import-mnemonic" class="textarea" style="min-height: 76px;" placeholder="word1 word2 word3 ..."></textarea>
+              </div>
+              <div class="form-grid-3">
+                <div class="form-group">
+                  <label class="form-label">派生数量</label>
+                  <input id="import-hd-count" type="number" min="1" max="200" value="30" class="input" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">前缀</label>
+                  <input id="import-hd-prefix" type="text" value="HD" class="input" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">分组</label>
+                  <input id="import-hd-group" type="text" value="HD导入组" class="input" />
+                </div>
+              </div>
+              <button id="btn-import-mnemonic" class="btn btn-success" style="width: 100%;">导入 HD 派生地址</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">批量导入私钥</div>
+                <div class="card-desc">每行一条，支持纯私钥，或使用逗号分隔：<code class="mono">私钥,标签,分组,备注</code></div>
+              </div>
+            </div>
+            <div class="form-group">
+              <textarea id="import-pks" class="textarea" style="min-height: 130px;" placeholder="0xabc123...,主钱包1,A组,测试备注&#10;0xdef456...,主钱包2,A组"></textarea>
+            </div>
+            <div class="toolbar">
+              <input id="import-pk-group" type="text" class="input input-sm" value="导入分组" placeholder="默认分组" style="width: 160px;" />
+              <button id="btn-import-pks" class="btn btn-primary">批量导入私钥</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2.5: BATCH SWAP (CLEAN 2-COLUMN PRO TRADING PANEL) -->
+        <section id="tab-swap" class="tab-panel hidden">
+          <!-- Mode Switcher Banner -->
+          <div id="swap-mode-banner" class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(245,158,11,0.4);">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span id="swap-mode-badge" class="tag tag-warning" style="font-size:12.5px;padding:4px 10px;">🟡 当前：模拟报价模式（不扣真实资金）</span>
+              <span style="font-size:12.5px;color:var(--text-secondary);">已选 <strong id="swap-target-count" style="color:var(--accent);">0</strong> 个钱包</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button id="btn-mode-dryrun" class="btn btn-warning btn-sm">🟡 模拟报价</button>
+              <button id="btn-mode-live" class="btn btn-sm">🔴 切换实盘交易</button>
+              <input id="swap-dryrun" type="checkbox" checked class="hidden" />
+            </div>
+          </div>
+
+          <!-- 2-Column Main Workspace -->
+          <div class="form-grid" style="align-items:start;">
+            <!-- LEFT: Token CA & Wallet Picker -->
+            <div class="card" style="margin-bottom:14px;">
+              <div class="card-title" style="margin-bottom:10px;">1. 选择代币 & 钱包</div>
+              <div style="display:flex;gap:6px;margin-bottom:8px;">
+                <input id="swap-token-address" type="text" class="input mono" style="flex:1;" placeholder="粘贴 BSC 代币合约地址 (CA: 0x...)" />
+                <button id="btn-swap-check-token" class="btn btn-primary btn-sm">🔍 查池</button>
+              </div>
+              <div id="swap-token-info" style="font-size:12px;color:var(--accent);padding:8px 10px;background:var(--bg-root);border:1px solid var(--border);border-radius:6px;margin-bottom:10px;">
+                粘贴 CA 后自动识别代币与最优池子 (Pancake V2 / USDT / V3)
+              </div>
+              <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;">
+                <button id="btn-swap-check-holdings" class="btn btn-xs">📊 查当前持仓</button>
+                <button id="btn-swap-pin-token" class="btn btn-xs">📌 加入总览监控</button>
+              </div>
+
+              <div style="border-top:1px solid var(--border);padding-top:10px;">
+                <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                  <span style="font-size:12px;color:var(--text-secondary);">选钱包:</span>
+                  <button class="btn btn-xs swap-wallet-pick" data-n="1">#1</button>
+                  <button class="btn btn-xs swap-wallet-pick" data-n="5">前5</button>
+                  <button class="btn btn-xs swap-wallet-pick" data-n="10">前10</button>
+                  <button class="btn btn-xs swap-wallet-pick" data-n="ALL">全选</button>
+                  <button id="btn-swap-clear-pick" class="btn btn-xs">清空</button>
+                  <input id="swap-wallet-range" type="text" class="input input-sm mono" style="width:115px;padding:3px 7px;" placeholder="1,3,5-10" />
+                  <button id="btn-swap-apply-range" class="btn btn-xs btn-primary">确定</button>
+                </div>
+                <div id="swap-wallet-chips" style="display:flex;flex-wrap:wrap;gap:5px;max-height:145px;overflow-y:auto;"></div>
+              </div>
+            </div>
+
+            <!-- RIGHT: One-Click Buy & One-Click Sell -->
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <!-- BUY BOX -->
+              <div class="card" style="margin-bottom:0;border-color:rgba(16,185,129,0.35);">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                  <div class="card-title" style="color:var(--success);">2. 一键批量买入</div>
+                  <select id="swap-amount-mode" class="select select-sm" style="padding:3px 8px;">
+                    <option value="fixed">固定金额</option>
+                    <option value="random">区间随机(防女巫)</option>
+                  </select>
+                </div>
+
+                <div id="swap-fixed-wrap" style="margin-bottom:10px;">
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <input id="swap-fixed-amount" type="text" value="0.01" class="input mono" style="flex:1;font-size:15px;font-weight:600;" />
+                    <span id="swap-native-sym" class="mono" style="font-weight:700;color:var(--text-secondary);">BNB</span>
+                  </div>
+                  <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+                    <button class="btn btn-xs swap-amt-preset" data-val="0.001">0.001</button>
+                    <button class="btn btn-xs swap-amt-preset" data-val="0.005">0.005</button>
+                    <button class="btn btn-xs swap-amt-preset" data-val="0.01">0.01</button>
+                    <button class="btn btn-xs swap-amt-preset" data-val="0.05">0.05</button>
+                    <button class="btn btn-xs swap-amt-preset" data-val="0.1">0.1</button>
+                    <button class="btn btn-xs swap-amt-preset" data-val="0.5">0.5</button>
+                  </div>
+                </div>
+
+                <div id="swap-random-wrap" class="hidden" style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
+                  <input id="swap-min-amount" type="text" value="0.005" class="input mono" style="flex:1;" placeholder="最小 BNB" />
+                  <span style="color:var(--text-muted);">~</span>
+                  <input id="swap-max-amount" type="text" value="0.02" class="input mono" style="flex:1;" placeholder="最大 BNB" />
+                </div>
+
+                <button id="btn-run-swap" class="btn btn-success" style="width:100%;padding:11px;font-size:14px;">
+                  🟢 立即批量买入
+                </button>
+                <div id="swap-summary-text" style="font-size:12px;color:var(--text-secondary);margin-top:7px;text-align:center;">
+                  预计：0 个钱包 · 总花费 0 BNB
+                </div>
+              </div>
+
+              <!-- SELL BOX -->
+              <div class="card" style="margin-bottom:0;border-color:rgba(239,68,68,0.35);">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                  <div class="card-title" style="color:var(--danger);">3. 一键批量卖出（自动授权）</div>
+                  <span style="font-size:11.5px;color:var(--text-muted);">点比例直接卖出</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+                  <button id="btn-quick-sell-25" class="btn btn-warning btn-sm">卖 25%</button>
+                  <button id="btn-quick-sell-50" class="btn btn-warning btn-sm">卖 50%</button>
+                  <button id="btn-quick-sell-75" class="btn btn-danger btn-sm">卖 75%</button>
+                  <button id="btn-quick-sell-100" class="btn btn-danger btn-sm" style="font-weight:700;">100% 全卖</button>
+                </div>
+                <input id="swap-sell-pct" type="hidden" value="100" />
+                <input id="swap-sell-slippage" type="hidden" value="10" />
+              </div>
+
+              <!-- COLLAPSIBLE ADVANCED SETTINGS -->
+              <details class="card" style="margin-bottom:0;padding:12px 14px;">
+                <summary style="cursor:pointer;font-size:12.5px;color:var(--text-secondary);user-select:none;">
+                  ⚙️ 交易参数：<span id="swap-params-digest" class="mono" style="color:var(--text-primary);">自动路由 · 滑点 5% · Gas 自动 · 1并发</span>
+                </summary>
+                <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
+                  <div class="form-grid" style="gap:10px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                      <label class="form-label">路由模式</label>
+                      <select id="swap-route-mode" class="select select-sm">
+                        <option value="auto">⚡ 自动最优 (V2/USDT/V3)</option>
+                        <option value="v2_bnb">Pancake V2 (BNB池)</option>
+                        <option value="v2_bnb_usdt">Pancake V2 (经USDT中转)</option>
+                        <option value="v2_usdt">Pancake V2 (直接USDT买卖)</option>
+                        <option value="v3_bnb">Pancake V3 (自动费率)</option>
+                      </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                      <label class="form-label">并发 / 抢盘速度</label>
+                      <select id="swap-concurrency" class="select select-sm">
+                        <option value="1">1并发 (顺序错峰·防女巫)</option>
+                        <option value="3">3 钱包并发</option>
+                        <option value="5">5 钱包极速并发</option>
+                        <option value="10">10 钱包同时抢盘</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-grid" style="gap:10px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                      <label class="form-label">滑点 (%)</label>
+                      <div style="display:flex;gap:4px;">
+                        <input id="swap-slippage" type="number" min="0.1" max="50" step="0.5" value="5" class="input input-sm mono" style="width:62px;" />
+                        <button class="btn btn-xs swap-slip-preset" data-val="1">1%</button>
+                        <button class="btn btn-xs swap-slip-preset" data-val="5">5%</button>
+                        <button class="btn btn-xs swap-slip-preset" data-val="15">15%</button>
+                        <button class="btn btn-xs swap-slip-preset" data-val="25">25%</button>
+                      </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                      <label class="form-label">Gas (Gwei)</label>
+                      <div style="display:flex;gap:4px;">
+                        <input id="swap-gas-gwei" type="text" class="input input-sm mono" style="width:62px;" placeholder="自动" />
+                        <button class="btn btn-xs swap-gas-preset" data-val="">自动</button>
+                        <button class="btn btn-xs swap-gas-preset" data-val="1">1G</button>
+                        <button class="btn btn-xs swap-gas-preset" data-val="3">3G</button>
+                        <button class="btn btn-xs swap-gas-preset" data-val="5">5G</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="form-grid" style="gap:10px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                      <label class="form-label">错峰随机间隔 (秒)</label>
+                      <div style="display:flex;gap:6px;align-items:center;">
+                        <input id="swap-delay-min" type="number" min="0" value="1" class="input input-sm mono" style="width:60px;" />
+                        <span>~</span>
+                        <input id="swap-delay-max" type="number" min="0" value="3" class="input input-sm mono" style="width:60px;" />
+                      </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                      <label class="form-label">V2 Router 地址</label>
+                      <input id="swap-router-address" type="text" class="input input-sm mono" placeholder="0x..." />
+                    </div>
+                  </div>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <!-- Execution Progress & Results -->
+          <div class="card" style="margin-top:14px;">
+            <div class="toolbar" style="margin-bottom:10px;">
+              <strong style="font-size:13.5px;">执行明细</strong>
+              <div class="toolbar-spacer"></div>
+              <button id="btn-retry-swap-failed" class="btn btn-warning btn-xs hidden">🔁 仅重试失败 (<span id="swap-failed-count">0</span>)</button>
+              <button id="btn-abort-swap" class="btn btn-danger btn-xs hidden">⏹️ 中止任务</button>
+            </div>
+            <div class="progress-bar" style="margin-bottom: 10px;">
+              <div id="swap-progress" class="progress-fill"></div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>钱包</th>
+                    <th>地址</th>
+                    <th>成交数量 / 预估</th>
+                    <th>状态</th>
+                    <th>结果 / Tx Hash</th>
+                  </tr>
+                </thead>
+                <tbody id="swap-result-body">
+                  <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:16px;">选好钱包与代币后，点击右侧「立即批量买入」或「一键卖出」即可执行</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2.6: COPY TRADING (SMART MONEY MONITOR) -->
+        <section id="tab-copytrade" class="tab-panel hidden">
+          <!-- Mode & Status Banner -->
+          <div id="copy-mode-banner" class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(245,158,11,0.4);">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span id="copy-mode-badge" class="tag tag-warning" style="font-size:12.5px;padding:4px 10px;">🟡 模拟跟单模式（仅捕捉信号+模拟报价，不扣钱）</span>
+              <span style="font-size:12.5px;color:var(--text-secondary);">跟单钱包：<strong id="copy-wallet-count" style="color:var(--accent);">0</strong> 个 · 扫描区块：<span id="copy-last-block" class="mono">-</span></span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button id="btn-copy-mode-dry" class="btn btn-warning btn-sm">🟡 模拟跟单</button>
+              <button id="btn-copy-mode-live" class="btn btn-sm">🔴 实盘自动跟单</button>
+              <input id="copy-dryrun" type="checkbox" checked class="hidden" />
+            </div>
+          </div>
+
+          <div class="form-grid" style="align-items:start;">
+            <!-- LEFT: Watched Smart-Money Addresses & Copy Wallet Selector -->
+            <div class="card" style="margin-bottom:14px;">
+              <div class="card-title" style="margin-bottom:6px;">1. 监控的聪明钱 / 主力地址</div>
+              <div class="card-desc" style="margin-bottom:10px;">每行一个 BSC 地址（可加逗号备注），实时监听其买入/卖出信号</div>
+              <textarea id="copy-target-list" class="textarea" style="min-height:96px;" placeholder="0x1234...abcd,聪明钱1号&#10;0x5678...ef90,主力钱包2号"></textarea>
+
+              <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:10px;">
+                <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                  <span style="font-size:12px;color:var(--text-secondary);">跟单钱包:</span>
+                  <button class="btn btn-xs copy-wallet-pick" data-n="1">#1</button>
+                  <button class="btn btn-xs copy-wallet-pick" data-n="3">前3</button>
+                  <button class="btn btn-xs copy-wallet-pick" data-n="5">前5</button>
+                  <button class="btn btn-xs copy-wallet-pick" data-n="ALL">全选</button>
+                  <button id="btn-copy-clear-pick" class="btn btn-xs">清空</button>
+                  <input id="copy-wallet-range" type="text" class="input input-sm mono" style="width:110px;padding:3px 7px;" placeholder="1,3,5-10" />
+                  <button id="btn-copy-apply-range" class="btn btn-xs btn-primary">确定</button>
+                </div>
+                <div id="copy-wallet-chips" style="display:flex;flex-wrap:wrap;gap:5px;max-height:110px;overflow-y:auto;"></div>
+              </div>
+
+              <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button id="btn-start-copy" class="btn btn-success" style="flex:1;padding:10px;">▶️ 启动实时跟单监控</button>
+                <button id="btn-stop-copy" class="btn btn-danger hidden" style="flex:1;padding:10px;">⏹️ 停止跟单监控</button>
+              </div>
+              <div style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">
+                提示：保持此浏览器页面打开即可持续监听；建议配置专属 BSC RPC 节点以获得最低延迟。
+              </div>
+            </div>
+
+            <!-- RIGHT: Copy-Trade Rules -->
+            <div class="card" style="margin-bottom:14px;">
+              <div class="card-title" style="margin-bottom:10px;">2. 跟单策略与风控</div>
+
+              <div class="form-grid" style="gap:10px;">
+                <div class="form-group">
+                  <label class="form-label">每钱包跟买金额 (BNB)</label>
+                  <input id="copy-buy-amount" type="text" value="0.01" class="input input-sm mono" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">跟卖比例 (%)</label>
+                  <select id="copy-sell-pct" class="select select-sm">
+                    <option value="100">100% 全部跟随卖出</option>
+                    <option value="50">50% 跟随减半仓</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-grid-3" style="gap:10px;">
+                <div class="form-group">
+                  <label class="form-label">滑点 (%)</label>
+                  <input id="copy-slippage" type="number" value="10" min="0.5" max="50" class="input input-sm mono" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">加速 Gas (Gwei)</label>
+                  <input id="copy-gas-gwei" type="text" value="3" placeholder="留空自动" class="input input-sm mono" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">扫描间隔 (秒)</label>
+                  <input id="copy-poll-sec" type="number" value="3" min="1" max="30" class="input input-sm mono" />
+                </div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+                <div class="toggle-row" style="padding:7px 10px;">
+                  <input id="copy-enable-buy" type="checkbox" checked />
+                  <label for="copy-enable-buy" style="font-size:12.5px;cursor:pointer;">🟢 开启自动跟买（聪明钱买入新币时立即跟进）</label>
+                </div>
+                <div class="toggle-row" style="padding:7px 10px;">
+                  <input id="copy-enable-sell" type="checkbox" checked />
+                  <label for="copy-enable-sell" style="font-size:12.5px;cursor:pointer;">🔴 开启自动跟卖（聪明钱卖出时立即清仓/减仓）</label>
+                </div>
+                <div class="toggle-row" style="padding:7px 10px;">
+                  <input id="copy-once-per-token" type="checkbox" checked />
+                  <label for="copy-once-per-token" style="font-size:12.5px;cursor:pointer;">🛡️ 单币仅跟买一次（防对方连续加仓导致重复买入）</label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Signals Feed -->
+          <div class="card">
+            <div class="toolbar" style="margin-bottom:10px;">
+              <strong style="font-size:13.5px;">📡 实时捕获信号 & 跟单记录</strong>
+              <span id="copy-signal-count" class="tag">0 条信号</span>
+              <div class="toolbar-spacer"></div>
+              <button id="btn-clear-copy-signals" class="btn btn-xs">清空记录</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>时间</th>
+                    <th>聪明钱</th>
+                    <th>动作</th>
+                    <th>代币 / 数量</th>
+                    <th>跟单状态</th>
+                    <th style="text-align:right;">快捷操作</th>
+                  </tr>
+                </thead>
+                <tbody id="copy-signal-body">
+                  <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">填入聪明钱地址并点击「启动实时跟单监控」，捕获买卖信号后将实时显示在这里</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: BATCH DISPERSE (1 -> MANY) -->
+        <section id="tab-disperse" class="tab-panel hidden">
+          <div class="alert alert-info">
+            将从 <strong>1 个资金源钱包</strong> 向当前在「钱包总览」中勾选的 <strong id="disperse-target-count">0</strong> 个目标地址批量转账。默认开启 <strong>Dry-Run 模拟模式</strong>，确认无误后再取消勾选进行链上真实发送。
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">批量分发配置 (1 → 多)</div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">资金源钱包（从现有钱包选择）</label>
+                <select id="disperse-source-select" class="select"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">或临时输入外部资金源私钥（不保存进保险库）</label>
+                <input id="disperse-source-pk" type="password" class="input mono" placeholder="留空则使用左侧所选钱包" />
+              </div>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label class="form-label">发送资产</label>
+                <select id="disperse-asset" class="select"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">金额模式</label>
+                <select id="disperse-amount-mode" class="select">
+                  <option value="fixed">固定金额</option>
+                  <option value="random">区间随机金额（防女巫）</option>
+                </select>
+              </div>
+              <div class="form-group" id="disperse-fixed-wrap">
+                <label class="form-label">每地址发送金额</label>
+                <input id="disperse-fixed-amount" type="text" value="0.001" class="input mono" />
+              </div>
+            </div>
+
+            <div id="disperse-random-wrap" class="form-grid-3 hidden">
+              <div class="form-group">
+                <label class="form-label">最小金额</label>
+                <input id="disperse-min-amount" type="text" value="0.0008" class="input mono" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">最大金额</label>
+                <input id="disperse-max-amount" type="text" value="0.0015" class="input mono" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">小数保留位数</label>
+                <input id="disperse-precision" type="number" min="1" max="8" value="5" class="input" />
+              </div>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label class="form-label">交易最小间隔 (秒)</label>
+                <input id="disperse-delay-min" type="number" min="0" value="1" class="input" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">交易最大间隔 (秒)</label>
+                <input id="disperse-delay-max" type="number" min="0" value="3" class="input" />
+              </div>
+              <div class="form-group" style="justify-content: flex-end;">
+                <div class="toggle-row">
+                  <input id="disperse-dryrun" type="checkbox" checked />
+                  <label for="disperse-dryrun" style="font-size: 13px; cursor: pointer;">Dry-Run 模拟（不真实上链）</label>
+                </div>
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <button id="btn-run-disperse" class="btn btn-primary">🚀 开始批量分发</button>
+              <button id="btn-abort-disperse" class="btn btn-danger hidden">⏹️ 中止任务</button>
+            </div>
+
+            <div class="progress-bar" style="margin-bottom: 12px;">
+              <div id="disperse-progress" class="progress-fill"></div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>目标钱包</th>
+                    <th>地址</th>
+                    <th>金额</th>
+                    <th>状态</th>
+                    <th>结果 / Tx Hash</th>
+                  </tr>
+                </thead>
+                <tbody id="disperse-result-body">
+                  <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">尚未执行分发任务</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: BATCH COLLECT (MANY -> 1) -->
+        <section id="tab-collect" class="tab-panel hidden">
+          <div class="alert alert-info">
+            将把当前勾选的 <strong id="collect-source-count">0</strong> 个钱包中的余额批量归集到 <strong>1 个目标地址</strong>。归集原生币时会自动扣除 Gas 费用与你设置的保留金额。
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">批量归集配置 (多 → 1)</div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">目标归集地址（从现有钱包快速选择）</label>
+                <select id="collect-dest-select" class="select"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">目标接收地址 (0x...)</label>
+                <input id="collect-dest-address" type="text" class="input mono" placeholder="0x..." />
+              </div>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label class="form-label">归集资产</label>
+                <select id="collect-asset" class="select"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">每钱包保留原生币 (防清零)</label>
+                <input id="collect-reserve" type="text" value="0.0002" class="input mono" />
+              </div>
+              <div class="form-group" style="justify-content: flex-end;">
+                <div class="toggle-row">
+                  <input id="collect-dryrun" type="checkbox" checked />
+                  <label for="collect-dryrun" style="font-size: 13px; cursor: pointer;">Dry-Run 模拟（不真实上链）</label>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">交易最小间隔 (秒)</label>
+                <input id="collect-delay-min" type="number" min="0" value="1" class="input" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">交易最大间隔 (秒)</label>
+                <input id="collect-delay-max" type="number" min="0" value="3" class="input" />
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <button id="btn-run-collect" class="btn btn-primary">📥 开始批量归集</button>
+              <button id="btn-abort-collect" class="btn btn-danger hidden">⏹️ 中止任务</button>
+            </div>
+
+            <div class="progress-bar" style="margin-bottom: 12px;">
+              <div id="collect-progress" class="progress-fill"></div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>源钱包</th>
+                    <th>地址</th>
+                    <th>归集数量</th>
+                    <th>状态</th>
+                    <th>结果 / Tx Hash</th>
+                  </tr>
+                </thead>
+                <tbody id="collect-result-body">
+                  <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">尚未执行归集任务</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: BATCH CONTRACT CALL & SIGN -->
+        <section id="tab-contract" class="tab-panel hidden">
+          <div class="form-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">批量合约调用</div>
+                  <div class="card-desc">对勾选的 <strong id="contract-target-count">0</strong> 个钱包批量执行 ABI 函数或原始 Calldata</div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">目标合约地址 (0x...)</label>
+                <input id="contract-address" type="text" class="input mono" placeholder="0x..." />
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label">调用方式</label>
+                  <select id="contract-mode" class="select">
+                    <option value="abi">函数签名 + JSON 参数</option>
+                    <option value="raw">原始 Hex Calldata</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">附带原生币 Value (ETH/BNB)</label>
+                  <input id="contract-value" type="text" value="0" class="input mono" />
+                </div>
+              </div>
+
+              <div id="contract-abi-wrap">
+                <div class="form-group">
+                  <label class="form-label">函数签名（例如 <code class="mono">approve(address spender, uint256 amount)</code>）</label>
+                  <input id="contract-fn-sig" type="text" class="input mono" placeholder="mint(uint256 quantity)" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">参数数组 (JSON 格式，例如 <code class="mono">["0x...", "1000000"]</code>)</label>
+                  <input id="contract-fn-args" type="text" class="input mono" value="[]" />
+                </div>
+              </div>
+
+              <div id="contract-raw-wrap" class="hidden">
+                <div class="form-group">
+                  <label class="form-label">Calldata Hex (0x...)</label>
+                  <textarea id="contract-raw-data" class="textarea" style="min-height: 74px;" placeholder="0x..."></textarea>
+                </div>
+              </div>
+
+              <div class="toggle-row" style="margin-bottom: 12px;">
+                <input id="contract-dryrun" type="checkbox" checked />
+                <label for="contract-dryrun" style="font-size: 13px; cursor: pointer;">Dry-Run 模拟（执行 eth_call 静态检查，不花 Gas）</label>
+              </div>
+
+              <div class="toolbar">
+                <button id="btn-run-contract" class="btn btn-primary">⚡ 执行批量合约调用</button>
+                <button id="btn-abort-contract" class="btn btn-danger hidden">⏹️ 中止</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">批量离线消息签名 (EIP-191)</div>
+                  <div class="card-desc">无需联网/Gas，对选中钱包批量签署验证消息并导出签名结果</div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">待签名消息内容</label>
+                <textarea id="sign-message-input" class="textarea" style="min-height: 110px;" placeholder="输入需要批量签名的文本消息..."></textarea>
+              </div>
+              <div class="toolbar">
+                <button id="btn-run-sign" class="btn btn-success">✍️ 批量签名</button>
+                <button id="btn-export-sigs" class="btn btn-sm" disabled>导出签名 JSON</button>
+              </div>
+              <div class="table-wrap" style="max-height: 220px; overflow-y: auto;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>钱包</th>
+                      <th>地址</th>
+                      <th>签名摘要</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sign-result-body">
+                    <tr><td colspan="3" style="text-align:center;color:var(--text-muted);padding:14px;">暂无签名结果</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="margin-bottom: 10px;">合约批量调用结果</div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>钱包</th>
+                    <th>地址</th>
+                    <th>状态</th>
+                    <th>返回数据 / Tx Hash</th>
+                  </tr>
+                </thead>
+                <tbody id="contract-result-body">
+                  <tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:16px;">尚未执行合约调用</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 6: NETWORKS & TOKENS -->
+        <section id="tab-networks" class="tab-panel hidden">
+          <div class="form-grid">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">已配置 EVM 网络</div>
+              </div>
+              <div id="chains-list"></div>
+              <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+              <div class="card-title" style="margin-bottom: 10px;">添加自定义 EVM 链</div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label">网络名称</label>
+                  <input id="new-chain-name" class="input input-sm" placeholder="如 Avalanche C-Chain" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">原生币符号</label>
+                  <input id="new-chain-symbol" class="input input-sm" placeholder="如 AVAX" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">RPC URL</label>
+                <input id="new-chain-rpc" class="input input-sm mono" placeholder="https://..." />
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label">Chain ID</label>
+                  <input id="new-chain-id" type="number" class="input input-sm" placeholder="43114" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">区块浏览器 URL</label>
+                  <input id="new-chain-explorer" class="input input-sm mono" placeholder="https://snowtrace.io" />
+                </div>
+              </div>
+              <button id="btn-add-chain" class="btn btn-primary btn-sm">添加网络</button>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">当前网络 ERC20 代币</div>
+                  <div class="card-desc">添加后可在余额查询、批量分发与归集中选择该代币</div>
+                </div>
+              </div>
+              <div id="tokens-list" style="margin-bottom: 14px;"></div>
+              <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+              <div class="card-title" style="margin-bottom: 10px;">添加自定义 ERC20 代币</div>
+              <div class="form-group">
+                <label class="form-label">代币合约地址 (0x...)</label>
+                <div style="display:flex;gap:8px;">
+                  <input id="new-token-address" class="input input-sm mono" style="flex:1;" placeholder="0x..." />
+                  <button id="btn-fetch-token" class="btn btn-sm">链上读取信息</button>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label">代币符号 (Symbol)</label>
+                  <input id="new-token-symbol" class="input input-sm" placeholder="USDT" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">精度 (Decimals)</label>
+                  <input id="new-token-decimals" type="number" value="18" class="input input-sm" />
+                </div>
+              </div>
+              <button id="btn-add-token" class="btn btn-success btn-sm">添加到当前网络</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 7: BACKUP & SECURITY -->
+        <section id="tab-security" class="tab-panel hidden">
+          <div class="form-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">加密保险库备份与恢复</div>
+                  <div class="card-desc">推荐定期导出加密 JSON 备份文件，换电脑或清缓存后可一键恢复</div>
+                </div>
+              </div>
+              <div class="toolbar">
+                <button id="btn-export-vault" class="btn btn-primary">💾 导出加密保险库 (.json)</button>
+                <button id="btn-import-vault" class="btn">📂 导入加密备份</button>
+                <input id="security-restore-file" type="file" accept=".json" class="hidden" />
+              </div>
+              <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+              <div class="card-title" style="margin-bottom: 8px;">导出 CSV 表格</div>
+              <div class="toolbar">
+                <button id="btn-export-csv-public" class="btn btn-sm">📄 仅导出公开地址 CSV</button>
+                <button id="btn-export-csv-private" class="btn btn-warning btn-sm">⚠️ 导出含私钥 CSV（明文慎用）</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">修改主密码 & 危险区</div>
+                  <div class="card-desc">修改密码将立即使用新密码重新加密所有本地私钥</div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">新主密码（至少 6 位）</label>
+                <input id="change-pwd-new" type="password" class="input input-sm" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">确认新主密码</label>
+                <input id="change-pwd-confirm" type="password" class="input input-sm" />
+              </div>
+              <button id="btn-change-pwd" class="btn btn-primary btn-sm">更新主密码</button>
+              <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+              <button id="btn-wipe-vault" class="btn btn-danger btn-sm">🗑️ 彻底清空本地保险库</button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom Execution Log Console -->
+      <section id="log-console" class="log-console">
+        <div class="log-header" id="log-toggle-bar">
+          <div>
+            <strong>🖥️ 实时操作日志</strong>
+            <span id="log-count" style="margin-left: 8px; color: var(--text-muted);">(0)</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button id="btn-clear-logs" class="btn btn-ghost btn-xs">清空日志</button>
+            <span id="log-chevron">▼</span>
+          </div>
+        </div>
+        <div id="log-body" class="log-body"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Generic Modal -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <strong id="modal-title" style="font-size: 15px;">标题</strong>
+        <button id="modal-close" class="btn btn-ghost btn-xs">✕</button>
+      </div>
+      <div id="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+<script>
+// Multi-chain EVM registry and ERC20 presets
+(function (global) {
+  const DEFAULT_CHAINS = [
+    {
+      id: 'sepolia',
+      name: 'Ethereum Sepolia (测试网)',
+      chainId: 11155111,
+      symbol: 'ETH',
+      rpcUrl: 'https://ethereum-sepolia-rpc.publicnode.com',
+      explorer: 'https://sepolia.etherscan.io',
+      dexName: 'Uniswap V2 (Sepolia)',
+      dexRouter: '0xC532a74256D3Db42D0Bf7a0400fEFDbad7694008',
+      wrappedNative: '0x7b79995e5f793A07Bc00c21412e50Ecae098E7f9',
+      isTestnet: true
+    },
+    {
+      id: 'ethereum',
+      name: 'Ethereum Mainnet',
+      chainId: 1,
+      symbol: 'ETH',
+      rpcUrl: 'https://ethereum-rpc.publicnode.com',
+      explorer: 'https://etherscan.io',
+      dexName: 'Uniswap V2',
+      dexRouter: '0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D',
+      wrappedNative: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
+      isTestnet: false
+    },
+    {
+      id: 'bsc',
+      name: 'BNB Smart Chain',
+      chainId: 56,
+      symbol: 'BNB',
+      rpcUrl: 'https://bsc-rpc.publicnode.com',
+      explorer: 'https://bscscan.com',
+      dexName: 'PancakeSwap V2 / V3',
+      dexRouter: '0x10ED43C718714eb63d5aA57B78B54704E256024E',
+      dexV3Router: '0x1b81D678ffb9C0263b24A97847620C99d213eB14',
+      dexV3Quoter: '0xB048Bbc1Ee6b733FFfCFb9e9CeF7375518e25997',
+      wrappedNative: '0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c',
+      usdtAddress: '0x55d398326f99059fF775485246999027B3197955',
+      usdtDecimals: 18,
+      isTestnet: false
+    },
+    {
+      id: 'arbitrum',
+      name: 'Arbitrum One',
+      chainId: 42161,
+      symbol: 'ETH',
+      rpcUrl: 'https://arbitrum-one-rpc.publicnode.com',
+      explorer: 'https://arbiscan.io',
+      dexName: 'Uniswap V2 (Arb)',
+      dexRouter: '0x4752ba5DBc23f44D87826276BF6Fd6b1C372aD24',
+      wrappedNative: '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1',
+      isTestnet: false
+    },
+    {
+      id: 'base',
+      name: 'Base Mainnet',
+      chainId: 8453,
+      symbol: 'ETH',
+      rpcUrl: 'https://base-rpc.publicnode.com',
+      explorer: 'https://basescan.org',
+      dexName: 'Uniswap V2 (Base)',
+      dexRouter: '0x4752ba5DBc23f44D87826276BF6Fd6b1C372aD24',
+      wrappedNative: '0x4200000000000000000000000000000000000006',
+      isTestnet: false
+    },
+    {
+      id: 'polygon',
+      name: 'Polygon PoS',
+      chainId: 137,
+      symbol: 'POL',
+      rpcUrl: 'https://polygon-bor-rpc.publicnode.com',
+      explorer: 'https://polygonscan.com',
+      dexName: 'QuickSwap V2',
+      dexRouter: '0xa5E0829CaCEd8fFDD4De3c43696c57F7D7A678ff',
+      wrappedNative: '0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270',
+      isTestnet: false
+    },
+    {
+      id: 'optimism',
+      name: 'OP Mainnet',
+      chainId: 10,
+      symbol: 'ETH',
+      rpcUrl: 'https://optimism-rpc.publicnode.com',
+      explorer: 'https://optimistic.etherscan.io',
+      dexName: 'Uniswap V2 (OP)',
+      dexRouter: '0x4A7b5Da61326A6379179b40d00F57E5bbDC962c2',
+      wrappedNative: '0x4200000000000000000000000000000000000006',
+      isTestnet: false
+    }
+  ];
+
+  const DEFAULT_TOKENS = {
+    ethereum: [
+      { symbol: 'USDT', address: '0xdAC17F958D2ee523a2206206994597C13D831ec7', decimals: 6 },
+      { symbol: 'USDC', address: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', decimals: 6 }
+    ],
+    bsc: [
+      { symbol: 'USDT', address: '0x55d398326f99059fF775485246999027B3197955', decimals: 18 },
+      { symbol: 'USDC', address: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d', decimals: 18 }
+    ],
+    arbitrum: [
+      { symbol: 'USDC', address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831', decimals: 6 },
+      { symbol: 'USDT', address: '0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9', decimals: 6 }
+    ],
+    base: [
+      { symbol: 'USDC', address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', decimals: 6 }
+    ],
+    polygon: [
+      { symbol: 'USDC', address: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359', decimals: 6 },
+      { symbol: 'USDT', address: '0xc2132D05D31c914a87C6611C10748AEb04B58e8F', decimals: 6 }
+    ],
+    optimism: [
+      { symbol: 'USDC', address: '0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85', decimals: 6 },
+      { symbol: 'USDT', address: '0x94b008aA00579c1307B0EF2c499aD98a8ce58e58', decimals: 6 }
+    ],
+    sepolia: []
+  };
+
+  const CHAINS_KEY = 'evm_workbench_chains_v1';
+  const TOKENS_KEY = 'evm_workbench_tokens_v1';
+
+  function loadChains() {
+    try {
+      const raw = localStorage.getItem(CHAINS_KEY);
+      if (!raw) return DEFAULT_CHAINS.map(c => ({ ...c }));
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) && parsed.length ? parsed : DEFAULT_CHAINS.map(c => ({ ...c }));
+    } catch {
+      return DEFAULT_CHAINS.map(c => ({ ...c }));
+    }
+  }
+
+  function saveChains(chains) {
+    localStorage.setItem(CHAINS_KEY, JSON.stringify(chains));
+  }
+
+  function loadTokens() {
+    try {
+      const raw = localStorage.getItem(TOKENS_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(DEFAULT_TOKENS));
+      return JSON.parse(raw);
+    } catch {
+      return JSON.parse(JSON.stringify(DEFAULT_TOKENS));
+    }
+  }
+
+  function saveTokens(tokens) {
+    localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens));
+  }
+
+  global.ChainRegistry = {
+    DEFAULT_CHAINS,
+    DEFAULT_TOKENS,
+    loadChains,
+    saveChains,
+    loadTokens,
+    saveTokens
+  };
+})(window);
+
+</script>
+<script>
+// Local Encrypted Vault using Web Crypto API (PBKDF2-SHA256 + AES-256-GCM)
+(function (global) {
+  const VAULT_STORAGE_KEY = 'evm_workbench_encrypted_vault_v1';
+  const PBKDF2_ITERATIONS = 200000;
+
+  function bufToBase64(buf) {
+    const bytes = new Uint8Array(buf);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
+  }
+
+  function base64ToBuf(b64) {
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  }
+
+  function ensureWebCrypto() {
+    if (!global.crypto || !global.crypto.subtle) {
+      throw new Error('当前浏览器环境不支持 Web Crypto API（请使用新版 Chrome / Edge，或通过 localhost 打开）。');
+    }
+  }
+
+  async function deriveKey(password, saltBytes) {
+    ensureWebCrypto();
+    const enc = new TextEncoder();
+    const keyMaterial = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(password),
+      { name: 'PBKDF2' },
+      false,
+      ['deriveKey']
+    );
+    return crypto.subtle.deriveKey(
+      {
+        name: 'PBKDF2',
+        salt: saltBytes,
+        iterations: PBKDF2_ITERATIONS,
+        hash: 'SHA-256'
+      },
+      keyMaterial,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  }
+
+  async function encryptPayload(dataObj, password) {
+    ensureWebCrypto();
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveKey(password, salt);
+    const plaintext = new TextEncoder().encode(JSON.stringify(dataObj));
+    const cipherBuf = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv },
+      key,
+      plaintext
+    );
+
+    return {
+      version: 1,
+      kdf: 'PBKDF2-SHA256',
+      iterations: PBKDF2_ITERATIONS,
+      cipher: 'AES-256-GCM',
+      salt: bufToBase64(salt),
+      iv: bufToBase64(iv),
+      ciphertext: bufToBase64(cipherBuf),
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  async function decryptPayload(vaultJson, password) {
+    ensureWebCrypto();
+    if (!vaultJson || !vaultJson.salt || !vaultJson.iv || !vaultJson.ciphertext) {
+      throw new Error('保险库文件格式无效');
+    }
+    const salt = base64ToBuf(vaultJson.salt);
+    const iv = base64ToBuf(vaultJson.iv);
+    const ciphertext = base64ToBuf(vaultJson.ciphertext);
+    const key = await deriveKey(password, salt);
+    try {
+      const plainBuf = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv },
+        key,
+        ciphertext
+      );
+      const text = new TextDecoder().decode(plainBuf);
+      return JSON.parse(text);
+    } catch {
+      throw new Error('主密码错误或保险库数据已损坏');
+    }
+  }
+
+  function hasStoredVault() {
+    return Boolean(localStorage.getItem(VAULT_STORAGE_KEY));
+  }
+
+  function getStoredVaultRaw() {
+    const raw = localStorage.getItem(VAULT_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }
+
+  async function saveVault(dataObj, password) {
+    const encrypted = await encryptPayload(dataObj, password);
+    localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(encrypted));
+    return encrypted;
+  }
+
+  async function loadVault(password) {
+    const raw = getStoredVaultRaw();
+    if (!raw) throw new Error('本地尚未创建保险库');
+    return decryptPayload(raw, password);
+  }
+
+  function clearVault() {
+    localStorage.removeItem(VAULT_STORAGE_KEY);
+  }
+
+  global.VaultCrypto = {
+    encryptPayload,
+    decryptPayload,
+    hasStoredVault,
+    getStoredVaultRaw,
+    saveVault,
+    loadVault,
+    clearVault
+  };
+})(window);
+
+</script>
+<script>
+// EVM Wallet & Batch Operations Engine (ethers.js v6)
+(function (global) {
+  const ERC20_ABI = [
+    'function name() view returns (string)',
+    'function symbol() view returns (string)',
+    'function decimals() view returns (uint8)',
+    'function balanceOf(address owner) view returns (uint256)',
+    'function allowance(address owner, address spender) view returns (uint256)',
+    'function transfer(address to, uint256 value) returns (bool)',
+    'function approve(address spender, uint256 value) returns (bool)'
+  ];
+
+  const DEX_V2_ROUTER_ABI = [
+    'function getAmountsOut(uint amountIn, address[] calldata path) external view returns (uint[] memory amounts)',
+    'function swapExactETHForTokensSupportingFeeOnTransferTokens(uint amountOutMin, address[] calldata path, address to, uint deadline) external payable',
+    'function swapExactTokensForETHSupportingFeeOnTransferTokens(uint amountIn, uint amountOutMin, address[] calldata path, address to, uint deadline) external',
+    'function swapExactTokensForTokensSupportingFeeOnTransferTokens(uint amountIn, uint amountOutMin, address[] calldata path, address to, uint deadline) external'
+  ];
+
+  const DEX_V3_QUOTER_ABI = [
+    'function quoteExactInputSingle((address tokenIn, address tokenOut, uint256 amountIn, uint24 fee, uint160 sqrtPriceLimitX96) params) external returns (uint256 amountOut, uint160 sqrtPriceX96After, uint32 initializedTicksCrossed, uint256 gasEstimate)'
+  ];
+
+  const DEX_V3_ROUTER_ABI = [
+    'function exactInputSingle((address tokenIn, address tokenOut, uint24 fee, address recipient, uint256 deadline, uint256 amountIn, uint256 amountOutMinimum, uint160 sqrtPriceLimitX96) params) external payable returns (uint256 amountOut)',
+    'function unwrapWETH9(uint256 amountMinimum, address recipient) external payable',
+    'function multicall(uint256 deadline, bytes[] calldata data) external payable returns (bytes[] memory results)',
+    'function multicall(bytes[] calldata data) external payable returns (bytes[] memory results)'
+  ];
+
+  const V3_FEE_TIERS = [2500, 500, 10000, 100];
+
+  function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  function randomBetween(min, max) {
+    const lo = Number(min);
+    const hi = Number(max);
+    if (isNaN(lo) || isNaN(hi) || hi <= lo) return lo;
+    return lo + Math.random() * (hi - lo);
+  }
+
+  function formatUnitsSafe(value, decimals, maxDigits = 6) {
+    try {
+      const str = ethers.formatUnits(value, decimals);
+      const [intPart, decPart] = str.split('.');
+      if (!decPart) return intPart;
+      const trimmed = decPart.slice(0, maxDigits).replace(/0+$/, '');
+      return trimmed ? `${intPart}.${trimmed}` : intPart;
+    } catch {
+      return '0';
+    }
+  }
+
+  function createProvider(rpcUrl) {
+    return new ethers.JsonRpcProvider(rpcUrl, undefined, {
+      staticNetwork: false
+    });
+  }
+
+  async function checkRpcHealth(rpcUrl) {
+    const start = performance.now();
+    const provider = createProvider(rpcUrl);
+    const [network, blockNumber, feeData] = await Promise.all([
+      provider.getNetwork(),
+      provider.getBlockNumber(),
+      provider.getFeeData()
+    ]);
+    const latencyMs = Math.round(performance.now() - start);
+    const gasGwei = feeData.gasPrice ? Number(ethers.formatUnits(feeData.gasPrice, 'gwei')).toFixed(2) : '-';
+    return {
+      chainId: Number(network.chainId),
+      blockNumber,
+      gasGwei,
+      latencyMs
+    };
+  }
+
+  // Generate N random wallets or HD wallets from a single mnemonic
+  function generateWallets({ count = 30, mode = 'random', prefix = 'Wallet', group = '默认分组', startIndex = 1, existingMnemonic = '' }) {
+    const wallets = [];
+    let mnemonicPhrase = null;
+
+    if (mode === 'hd') {
+      const phrase = existingMnemonic.trim() || ethers.Wallet.createRandom().mnemonic.phrase;
+      mnemonicPhrase = phrase;
+      const mnemonicObj = ethers.Mnemonic.fromPhrase(phrase);
+      for (let i = 0; i < count; i++) {
+        const path = `m/44'/60'/0'/0/${i}`;
+        const hd = ethers.HDNodeWallet.fromMnemonic(mnemonicObj, path);
+        const num = String(startIndex + i).padStart(2, '0');
+        wallets.push({
+          id: `${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`,
+          label: `${prefix}-${num}`,
+          group,
+          address: hd.address,
+          privateKey: hd.privateKey,
+          derivationPath: path,
+          note: '',
+          createdAt: new Date().toISOString()
+        });
+      }
+    } else {
+      for (let i = 0; i < count; i++) {
+        const w = ethers.Wallet.createRandom();
+        const num = String(startIndex + i).padStart(2, '0');
+        wallets.push({
+          id: `${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`,
+          label: `${prefix}-${num}`,
+          group,
+          address: w.address,
+          privateKey: w.privateKey,
+          derivationPath: '',
+          note: '',
+          createdAt: new Date().toISOString()
+        });
+      }
+    }
+
+    return { wallets, mnemonicPhrase };
+  }
+
+  // Parse bulk private keys: each line can be `privateKey` or `privateKey,label,group,note`
+  function parseBulkPrivateKeys(text, defaultGroup = '导入分组', startIndex = 1) {
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const imported = [];
+    const errors = [];
+
+    lines.forEach((line, idx) => {
+      const parts = line.split(/[,\t]+/).map(s => s.trim());
+      let pk = parts[0];
+      if (!pk.startsWith('0x') && /^[0-9a-fA-F]{64}$/.test(pk)) {
+        pk = '0x' + pk;
+      }
+      try {
+        const w = new ethers.Wallet(pk);
+        const num = String(startIndex + imported.length).padStart(2, '0');
+        imported.push({
+          id: `${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 7)}`,
+          label: parts[1] || `Imported-${num}`,
+          group: parts[2] || defaultGroup,
+          address: w.address,
+          privateKey: w.privateKey,
+          derivationPath: '',
+          note: parts[3] || '',
+          createdAt: new Date().toISOString()
+        });
+      } catch (err) {
+        errors.push(`第 ${idx + 1} 行私钥格式无效`);
+      }
+    });
+
+    return { imported, errors };
+  }
+
+  // Concurrent pool helper
+  async function runPool(items, concurrency, workerFn) {
+    const results = new Array(items.length);
+    let cursor = 0;
+    const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+      while (cursor < items.length) {
+        const idx = cursor++;
+        results[idx] = await workerFn(items[idx], idx);
+      }
+    });
+    await Promise.all(workers);
+    return results;
+  }
+
+  // Query balances for a list of wallets
+  async function fetchBalances({ wallets, rpcUrl, token = null, concurrency = 5, onProgress }) {
+    const provider = createProvider(rpcUrl);
+    const tokenContract = token ? new ethers.Contract(token.address, ERC20_ABI, provider) : null;
+    let completed = 0;
+
+    return runPool(wallets, concurrency, async (wallet) => {
+      try {
+        const [nativeWei, nonce, tokenRaw] = await Promise.all([
+          provider.getBalance(wallet.address),
+          provider.getTransactionCount(wallet.address),
+          tokenContract ? tokenContract.balanceOf(wallet.address) : Promise.resolve(0n)
+        ]);
+        const res = {
+          address: wallet.address,
+          nativeWei,
+          nativeFormatted: formatUnitsSafe(nativeWei, 18, 6),
+          nonce,
+          tokenRaw,
+          tokenFormatted: token ? formatUnitsSafe(tokenRaw, token.decimals, 6) : null,
+          error: null
+        };
+        completed++;
+        if (onProgress) onProgress(completed, wallets.length, res);
+        return res;
+      } catch (err) {
+        const res = {
+          address: wallet.address,
+          nativeWei: 0n,
+          nativeFormatted: 'Error',
+          nonce: '-',
+          tokenRaw: 0n,
+          tokenFormatted: token ? 'Error' : null,
+          error: err.shortMessage || err.message
+        };
+        completed++;
+        if (onProgress) onProgress(completed, wallets.length, res);
+        return res;
+      }
+    });
+  }
+
+  async function fetchTokenMeta(rpcUrl, tokenAddress) {
+    const provider = createProvider(rpcUrl);
+    const contract = new ethers.Contract(tokenAddress, ERC20_ABI, provider);
+    const [symbol, decimals, name] = await Promise.all([
+      contract.symbol(),
+      contract.decimals(),
+      contract.name().catch(() => '')
+    ]);
+    return {
+      address: ethers.getAddress(tokenAddress),
+      symbol,
+      decimals: Number(decimals),
+      name
+    };
+  }
+
+  // Batch Disperse (1 -> Many)
+  async function executeDisperse({
+    sourcePrivateKey,
+    targets,
+    rpcUrl,
+    token = null,
+    amountMode = 'fixed', // 'fixed' | 'random'
+    fixedAmount = '0.001',
+    minAmount = '0.001',
+    maxAmount = '0.002',
+    decimalsPrecision = 5,
+    delayMinSec = 1,
+    delayMaxSec = 3,
+    dryRun = true,
+    signal,
+    onStep
+  }) {
+    const provider = createProvider(rpcUrl);
+    const signer = new ethers.Wallet(sourcePrivateKey, provider);
+    const tokenContract = token ? new ethers.Contract(token.address, ERC20_ABI, signer) : null;
+    const decimals = token ? token.decimals : 18;
+    const symbol = token ? token.symbol : 'NATIVE';
+
+    let currentNonce = dryRun ? 0 : await provider.getTransactionCount(signer.address, 'pending');
+
+    for (let i = 0; i < targets.length; i++) {
+      if (signal && signal.aborted) {
+        onStep({ index: i, wallet: targets[i], status: 'aborted', message: '任务已手动中止' });
+        break;
+      }
+
+      const target = targets[i];
+      const rawAmount = amountMode === 'random'
+        ? randomBetween(minAmount, maxAmount).toFixed(decimalsPrecision)
+        : String(fixedAmount);
+
+      let parsedAmount;
+      try {
+        parsedAmount = ethers.parseUnits(rawAmount, decimals);
+        if (parsedAmount <= 0n) throw new Error('金额必须大于 0');
+      } catch (e) {
+        onStep({ index: i, wallet: target, status: 'failed', amount: rawAmount, message: `金额解析失败: ${e.message}` });
+        continue;
+      }
+
+      onStep({ index: i, wallet: target, status: 'sending', amount: rawAmount, message: dryRun ? `[模拟] 准备向 ${target.label} 发送 ${rawAmount} ${symbol}` : `正在发送 ${rawAmount} ${symbol} ...` });
+
+      try {
+        if (dryRun) {
+          // Estimate gas in dry-run when possible
+          let gasEst = token ? '65000' : '21000';
+          try {
+            const est = tokenContract
+              ? await tokenContract.transfer.estimateGas(target.address, parsedAmount)
+              : await provider.estimateGas({ from: signer.address, to: target.address, value: parsedAmount });
+            gasEst = est.toString();
+          } catch {
+            // Keep default estimate if source has insufficient balance on dry run
+          }
+          await sleep(180);
+          onStep({
+            index: i,
+            wallet: target,
+            status: 'simulated',
+            amount: rawAmount,
+            message: `[模拟通过] ${rawAmount} ${symbol} -> ${target.address.slice(0, 10)}... (预估 Gas: ${gasEst})`
+          });
+        } else {
+          let tx;
+          if (tokenContract) {
+            tx = await tokenContract.transfer(target.address, parsedAmount, { nonce: currentNonce++ });
+          } else {
+            tx = await signer.sendTransaction({
+              to: target.address,
+              value: parsedAmount,
+              nonce: currentNonce++
+            });
+          }
+          onStep({
+            index: i,
+            wallet: target,
+            status: 'confirmed',
+            amount: rawAmount,
+            txHash: tx.hash,
+            message: `已广播 ${rawAmount} ${symbol}`
+          });
+        }
+      } catch (err) {
+        onStep({
+          index: i,
+          wallet: target,
+          status: 'failed',
+          amount: rawAmount,
+          message: err.shortMessage || err.message
+        });
+      }
+
+      if (i < targets.length - 1 && !(signal && signal.aborted)) {
+        const waitMs = Math.round(randomBetween(delayMinSec, delayMaxSec) * 1000);
+        if (waitMs > 0) await sleep(dryRun ? Math.min(waitMs, 350) : waitMs);
+      }
+    }
+  }
+
+  // Batch Collect / Sweep (Many -> 1)
+  async function executeCollect({
+    sources,
+    destinationAddress,
+    rpcUrl,
+    token = null,
+    reserveNative = '0.0002',
+    delayMinSec = 1,
+    delayMaxSec = 3,
+    dryRun = true,
+    signal,
+    onStep
+  }) {
+    const dest = ethers.getAddress(destinationAddress.trim());
+    const provider = createProvider(rpcUrl);
+    const feeData = await provider.getFeeData();
+    const gasPrice = feeData.gasPrice || ethers.parseUnits('1', 'gwei');
+    const reserveWei = ethers.parseUnits(String(reserveNative || '0'), 18);
+
+    for (let i = 0; i < sources.length; i++) {
+      if (signal && signal.aborted) {
+        onStep({ index: i, wallet: sources[i], status: 'aborted', message: '归集任务已中止' });
+        break;
+      }
+
+      const src = sources[i];
+      const signer = new ethers.Wallet(src.privateKey, provider);
+      onStep({ index: i, wallet: src, status: 'sending', message: `正在检查 ${src.label} 余额...` });
+
+      try {
+        if (token) {
+          const contract = new ethers.Contract(token.address, ERC20_ABI, signer);
+          const bal = await contract.balanceOf(src.address);
+          if (bal <= 0n) {
+            onStep({ index: i, wallet: src, status: 'skipped', message: `${token.symbol} 余额为 0，跳过` });
+            continue;
+          }
+          const formatted = formatUnitsSafe(bal, token.decimals, 6);
+          if (dryRun) {
+            await sleep(180);
+            onStep({
+              index: i,
+              wallet: src,
+              status: 'simulated',
+              amount: formatted,
+              message: `[模拟通过] 将归集 ${formatted} ${token.symbol} -> ${dest.slice(0, 10)}...`
+            });
+          } else {
+            const tx = await contract.transfer(dest, bal);
+            onStep({
+              index: i,
+              wallet: src,
+              status: 'confirmed',
+              amount: formatted,
+              txHash: tx.hash,
+              message: `已广播归集 ${formatted} ${token.symbol}`
+            });
+          }
+        } else {
+          const bal = await provider.getBalance(src.address);
+          const gasLimit = 21000n;
+          const gasCost = gasLimit * gasPrice * 120n / 100n; // 20% buffer
+          const sendable = bal - gasCost - reserveWei;
+          if (sendable <= 0n) {
+            onStep({
+              index: i,
+              wallet: src,
+              status: 'skipped',
+              message: `余额 (${formatUnitsSafe(bal, 18, 6)}) 不足扣除 Gas 与保留额，跳过`
+            });
+            continue;
+          }
+          const formatted = formatUnitsSafe(sendable, 18, 6);
+          if (dryRun) {
+            await sleep(180);
+            onStep({
+              index: i,
+              wallet: src,
+              status: 'simulated',
+              amount: formatted,
+              message: `[模拟通过] 可归集 ${formatted} (已扣 Gas 与保留额)`
+            });
+          } else {
+            const tx = await signer.sendTransaction({
+              to: dest,
+              value: sendable,
+              gasLimit
+            });
+            onStep({
+              index: i,
+              wallet: src,
+              status: 'confirmed',
+              amount: formatted,
+              txHash: tx.hash,
+              message: `已广播归集 ${formatted}`
+            });
+          }
+        }
+      } catch (err) {
+        onStep({
+          index: i,
+          wallet: src,
+          status: 'failed',
+          message: err.shortMessage || err.message
+        });
+      }
+
+      if (i < sources.length - 1 && !(signal && signal.aborted)) {
+        const waitMs = Math.round(randomBetween(delayMinSec, delayMaxSec) * 1000);
+        if (waitMs > 0) await sleep(dryRun ? Math.min(waitMs, 350) : waitMs);
+      }
+    }
+  }
+
+  // Batch Sign Message
+  async function executeBatchSign({ wallets, message, onStep }) {
+    const results = [];
+    for (let i = 0; i < wallets.length; i++) {
+      const w = wallets[i];
+      try {
+        const signer = new ethers.Wallet(w.privateKey);
+        const signature = await signer.signMessage(message);
+        const item = { index: i, wallet: w, status: 'confirmed', signature, message: '签名成功' };
+        results.push(item);
+        onStep(item);
+      } catch (err) {
+        const item = { index: i, wallet: w, status: 'failed', signature: '', message: err.message };
+        results.push(item);
+        onStep(item);
+      }
+    }
+    return results;
+  }
+
+  // Batch Contract Call (ABI signature + JSON args OR raw hex calldata)
+  async function executeBatchContractCall({
+    wallets,
+    rpcUrl,
+    contractAddress,
+    callMode = 'abi', // 'abi' | 'raw'
+    functionSignature = '',
+    argsJson = '[]',
+    rawCalldata = '0x',
+    ethValue = '0',
+    delayMinSec = 1,
+    delayMaxSec = 3,
+    dryRun = true,
+    signal,
+    onStep
+  }) {
+    const targetAddr = ethers.getAddress(contractAddress.trim());
+    const provider = createProvider(rpcUrl);
+    const valueWei = ethers.parseUnits(String(ethValue || '0'), 18);
+
+    let encodedData = rawCalldata.trim();
+    if (callMode === 'abi') {
+      const iface = new ethers.Interface([`function ${functionSignature.trim()}`]);
+      const fnName = iface.fragments[0].name;
+      const parsedArgs = JSON.parse(argsJson || '[]');
+      encodedData = iface.encodeFunctionData(fnName, parsedArgs);
+    }
+
+    for (let i = 0; i < wallets.length; i++) {
+      if (signal && signal.aborted) {
+        onStep({ index: i, wallet: wallets[i], status: 'aborted', message: '任务已中止' });
+        break;
+      }
+
+      const w = wallets[i];
+      const signer = new ethers.Wallet(w.privateKey, provider);
+      onStep({ index: i, wallet: w, status: 'sending', message: dryRun ? '正在 eth_call 模拟...' : '正在发送合约交易...' });
+
+      try {
+        if (dryRun) {
+          const callRes = await provider.call({
+            from: w.address,
+            to: targetAddr,
+            data: encodedData,
+            value: valueWei
+          });
+          onStep({
+            index: i,
+            wallet: w,
+            status: 'simulated',
+            message: `[模拟成功] 返回: ${callRes.slice(0, 42)}${callRes.length > 42 ? '...' : ''}`
+          });
+        } else {
+          const tx = await signer.sendTransaction({
+            to: targetAddr,
+            data: encodedData,
+            value: valueWei
+          });
+          onStep({
+            index: i,
+            wallet: w,
+            status: 'confirmed',
+            txHash: tx.hash,
+            message: '合约交易已广播'
+          });
+        }
+      } catch (err) {
+        onStep({
+          index: i,
+          wallet: w,
+          status: 'failed',
+          message: err.shortMessage || err.message
+        });
+      }
+
+      if (i < wallets.length - 1 && !(signal && signal.aborted)) {
+        const waitMs = Math.round(randomBetween(delayMinSec, delayMaxSec) * 1000);
+        if (waitMs > 0) await sleep(dryRun ? Math.min(waitMs, 350) : waitMs);
+      }
+    }
+  }
+
+  // Probe V2 BNB, V2 BNB->USDT->Token, and V3 fee tiers to find active pools & best quote
+  async function detectBestSwapRoute({ rpcUrl, chain, routerAddress, tokenAddress, sampleNative = '0.01' }) {
+    const provider = createProvider(rpcUrl);
+    const tokenAddr = ethers.getAddress(tokenAddress.trim());
+    const wNative = ethers.getAddress(chain.wrappedNative);
+    const v2Addr = routerAddress ? ethers.getAddress(routerAddress.trim()) : (chain.dexRouter ? ethers.getAddress(chain.dexRouter) : null);
+    const v3QuoterAddr = chain.dexV3Quoter ? ethers.getAddress(chain.dexV3Quoter) : null;
+    const usdtAddr = chain.usdtAddress ? ethers.getAddress(chain.usdtAddress) : null;
+
+    const tokenContract = new ethers.Contract(tokenAddr, ERC20_ABI, provider);
+    const [symbol, decimalsRaw, name] = await Promise.all([
+      tokenContract.symbol().catch(() => 'TOKEN'),
+      tokenContract.decimals().catch(() => 18),
+      tokenContract.name().catch(() => '')
+    ]);
+    const decimals = Number(decimalsRaw);
+    const amountIn = ethers.parseUnits(String(sampleNative || '0.01'), 18);
+
+    const probes = [];
+    if (v2Addr) {
+      const v2 = new ethers.Contract(v2Addr, DEX_V2_ROUTER_ABI, provider);
+      probes.push(
+        v2.getAmountsOut(amountIn, [wNative, tokenAddr])
+          .then(res => ({ routeType: 'v2_bnb', label: `V2 ${chain.symbol} 直连池`, outRaw: res[res.length - 1], fee: 0 }))
+          .catch(() => null)
+      );
+      if (usdtAddr && tokenAddr.toLowerCase() !== usdtAddr.toLowerCase()) {
+        probes.push(
+          v2.getAmountsOut(amountIn, [wNative, usdtAddr, tokenAddr])
+            .then(res => ({ routeType: 'v2_bnb_usdt', label: `V2 ${chain.symbol}→USDT→代币`, outRaw: res[res.length - 1], fee: 0 }))
+            .catch(() => null)
+        );
+      }
+    }
+
+    if (v3QuoterAddr) {
+      const quoter = new ethers.Contract(v3QuoterAddr, DEX_V3_QUOTER_ABI, provider);
+      for (const fee of V3_FEE_TIERS) {
+        probes.push(
+          quoter.quoteExactInputSingle.staticCall({
+            tokenIn: wNative,
+            tokenOut: tokenAddr,
+            amountIn,
+            fee,
+            sqrtPriceLimitX96: 0n
+          }).then(res => ({
+            routeType: 'v3_bnb',
+            label: `V3 ${chain.symbol} 池 (${fee / 10000}%)`,
+            outRaw: res.amountOut ?? res[0],
+            fee
+          })).catch(() => null)
+        );
+      }
+    }
+
+    const found = (await Promise.all(probes))
+      .filter(x => x && x.outRaw > 0n)
+      .sort((a, b) => (b.outRaw > a.outRaw ? 1 : b.outRaw < a.outRaw ? -1 : 0))
+      .map(x => ({
+        ...x,
+        outFormatted: formatUnitsSafe(x.outRaw, decimals, 4)
+      }));
+
+    return {
+      token: { address: tokenAddr, symbol, decimals, name },
+      sampleNative,
+      pools: found,
+      best: found[0] || null
+    };
+  }
+
+  // Batch DEX V2 / V3 Swap (supports Auto, V2 BNB, V2 BNB->USDT, V2 Direct USDT, and V3 BNB)
+  async function executeBatchSwap({
+    wallets,
+    rpcUrl,
+    chain,
+    routerAddress,
+    wrappedNativeAddress,
+    tokenAddress,
+    routeMode = 'auto', // 'auto' | 'v2_bnb' | 'v2_bnb_usdt' | 'v2_usdt' | 'v3_bnb'
+    side = 'buy', // 'buy' | 'sell'
+    amountMode = 'fixed', // 'fixed' | 'random' (for buy)
+    fixedAmount = '0.01',
+    minAmount = '0.005',
+    maxAmount = '0.02',
+    sellPercent = 100, // 1..100 (for sell)
+    slippagePct = 5,
+    gasPriceGwei = '',
+    concurrency = 1,
+    delayMinSec = 1,
+    delayMaxSec = 3,
+    dryRun = true,
+    signal,
+    onStep
+  }) {
+    const v2RouterAddr = ethers.getAddress((routerAddress || chain.dexRouter).trim());
+    const wNative = ethers.getAddress((wrappedNativeAddress || chain.wrappedNative).trim());
+    const tokenAddr = ethers.getAddress(tokenAddress.trim());
+    const usdtAddr = chain.usdtAddress ? ethers.getAddress(chain.usdtAddress) : null;
+    const usdtDecimals = chain.usdtDecimals || 18;
+    const v3RouterAddr = chain.dexV3Router ? ethers.getAddress(chain.dexV3Router) : null;
+    const v3QuoterAddr = chain.dexV3Quoter ? ethers.getAddress(chain.dexV3Quoter) : null;
+
+    const provider = createProvider(rpcUrl);
+    const tokenRead = new ethers.Contract(tokenAddr, ERC20_ABI, provider);
+    const [tokenSymbol, tokenDecimalsRaw] = await Promise.all([
+      tokenRead.symbol().catch(() => 'TOKEN'),
+      tokenRead.decimals().catch(() => 18)
+    ]);
+    const tokenDecimals = Number(tokenDecimalsRaw);
+    const slippageBps = BigInt(Math.max(0, Math.min(9900, Math.round(Number(slippagePct || 0) * 100))));
+    const txOverrides = {};
+    if (gasPriceGwei && Number(gasPriceGwei) > 0) {
+      txOverrides.gasPrice = ethers.parseUnits(String(gasPriceGwei), 'gwei');
+    }
+
+    let resolvedRoute = routeMode;
+    let resolvedV3Fee = 2500;
+    if (routeMode === 'auto' || routeMode === 'v3_bnb') {
+      const probe = await detectBestSwapRoute({
+        rpcUrl,
+        chain,
+        routerAddress: v2RouterAddr,
+        tokenAddress: tokenAddr,
+        sampleNative: amountMode === 'fixed' ? fixedAmount : minAmount
+      });
+      if (routeMode === 'auto') {
+        if (!probe.best) throw new Error('未在 V2 / V2-USDT / V3 检测到有效流动池，请检查代币 CA 或手动指定路由');
+        resolvedRoute = probe.best.routeType;
+        resolvedV3Fee = probe.best.fee || 2500;
+      } else {
+        const bestV3 = probe.pools.find(p => p.routeType === 'v3_bnb');
+        if (!bestV3) throw new Error('未在 PancakeSwap V3 检测到该代币的 BNB 池子');
+        resolvedV3Fee = bestV3.fee;
+      }
+    }
+
+    if ((resolvedRoute === 'v2_bnb_usdt' || resolvedRoute === 'v2_usdt') && !usdtAddr) {
+      throw new Error('当前链未配置 USDT 合约地址');
+    }
+    if (resolvedRoute === 'v3_bnb' && (!v3RouterAddr || !v3QuoterAddr)) {
+      throw new Error('当前链未配置 V3 Router / Quoter 地址');
+    }
+
+    const v3Quoter = v3QuoterAddr ? new ethers.Contract(v3QuoterAddr, DEX_V3_QUOTER_ABI, provider) : null;
+    const v3Iface = new ethers.Interface(DEX_V3_ROUTER_ABI);
+    const workerCount = Math.max(1, Math.min(10, Number(concurrency) || 1));
+
+    const runOne = async (w, i) => {
+      if (signal && signal.aborted) {
+        onStep({ index: i, wallet: w, status: 'aborted', message: 'Swap 任务已中止' });
+        return;
+      }
+
+      const signer = new ethers.Wallet(w.privateKey, provider);
+      const v2Router = new ethers.Contract(v2RouterAddr, DEX_V2_ROUTER_ABI, signer);
+      const v3Router = v3RouterAddr ? new ethers.Contract(v3RouterAddr, DEX_V3_ROUTER_ABI, signer) : null;
+      const deadline = Math.floor(Date.now() / 1000) + 600;
+      const routeTag = resolvedRoute === 'v3_bnb' ? `V3(${resolvedV3Fee / 10000}%)` : resolvedRoute.toUpperCase();
+
+      onStep({ index: i, wallet: w, status: 'sending', message: `[${routeTag}] ${side === 'buy' ? '查询买入报价...' : '检查持仓与授权...'}` });
+
+      try {
+        if (side === 'buy') {
+          const buyStr = amountMode === 'random'
+            ? randomBetween(minAmount, maxAmount).toFixed(5)
+            : String(fixedAmount);
+          const isUsdtIn = resolvedRoute === 'v2_usdt';
+          const inSymbol = isUsdtIn ? 'USDT' : chain.symbol;
+          const amountIn = ethers.parseUnits(buyStr, isUsdtIn ? usdtDecimals : 18);
+          if (amountIn <= 0n) throw new Error('买入金额必须大于 0');
+
+          let expectedOut;
+          let v2Path;
+          if (resolvedRoute === 'v3_bnb') {
+            const q = await v3Quoter.quoteExactInputSingle.staticCall({
+              tokenIn: wNative,
+              tokenOut: tokenAddr,
+              amountIn,
+              fee: resolvedV3Fee,
+              sqrtPriceLimitX96: 0n
+            });
+            expectedOut = q.amountOut ?? q[0];
+          } else {
+            v2Path = resolvedRoute === 'v2_usdt'
+              ? [usdtAddr, tokenAddr]
+              : resolvedRoute === 'v2_bnb_usdt'
+                ? [wNative, usdtAddr, tokenAddr]
+                : [wNative, tokenAddr];
+            const amounts = await v2Router.getAmountsOut(amountIn, v2Path);
+            expectedOut = amounts[amounts.length - 1];
+          }
+
+          const minOut = expectedOut * (10000n - slippageBps) / 10000n;
+          const outFormatted = formatUnitsSafe(expectedOut, tokenDecimals, 4);
+
+          if (dryRun) {
+            await sleep(140);
+            onStep({
+              index: i,
+              wallet: w,
+              status: 'simulated',
+              amount: `${buyStr} ${inSymbol} -> ~${outFormatted} ${tokenSymbol}`,
+              message: `[模拟 ${routeTag}] 预计可得 ~${outFormatted} ${tokenSymbol} (滑点 ${slippagePct}%)`
+            });
+          } else {
+            let tx;
+            if (resolvedRoute === 'v3_bnb') {
+              tx = await v3Router.exactInputSingle({
+                tokenIn: wNative,
+                tokenOut: tokenAddr,
+                fee: resolvedV3Fee,
+                recipient: w.address,
+                deadline,
+                amountIn,
+                amountOutMinimum: minOut,
+                sqrtPriceLimitX96: 0n
+              }, { ...txOverrides, value: amountIn });
+            } else if (isUsdtIn) {
+              const usdtContract = new ethers.Contract(usdtAddr, ERC20_ABI, signer);
+              const allowance = await usdtContract.allowance(w.address, v2RouterAddr);
+              if (allowance < amountIn) {
+                onStep({ index: i, wallet: w, status: 'sending', message: '正在自动授权 USDT...' });
+                const appTx = await usdtContract.approve(v2RouterAddr, ethers.MaxUint256, txOverrides);
+                await appTx.wait();
+              }
+              tx = await v2Router.swapExactTokensForTokensSupportingFeeOnTransferTokens(
+                amountIn, minOut, v2Path, w.address, deadline, txOverrides
+              );
+            } else {
+              tx = await v2Router.swapExactETHForTokensSupportingFeeOnTransferTokens(
+                minOut, v2Path, w.address, deadline, { ...txOverrides, value: amountIn }
+              );
+            }
+            onStep({
+              index: i,
+              wallet: w,
+              status: 'confirmed',
+              amount: `${buyStr} ${inSymbol} -> ~${outFormatted} ${tokenSymbol}`,
+              txHash: tx.hash,
+              message: `[${routeTag}] 已广播买入 ~${outFormatted} ${tokenSymbol}`
+            });
+          }
+        } else {
+          const tokenContract = new ethers.Contract(tokenAddr, ERC20_ABI, signer);
+          const bal = await tokenContract.balanceOf(w.address);
+          if (bal <= 0n) {
+            onStep({ index: i, wallet: w, status: 'skipped', message: `${tokenSymbol} 余额为 0，跳过` });
+            return;
+          }
+          const pct = Math.max(1, Math.min(100, Number(sellPercent) || 100));
+          const amountIn = bal * BigInt(Math.round(pct * 100)) / 10000n;
+          const inFormatted = formatUnitsSafe(amountIn, tokenDecimals, 4);
+          const isUsdtOut = resolvedRoute === 'v2_usdt';
+          const outSymbol = isUsdtOut ? 'USDT' : chain.symbol;
+          const outDecimals = isUsdtOut ? usdtDecimals : 18;
+
+          let expectedOut;
+          let v2Path;
+          if (resolvedRoute === 'v3_bnb') {
+            const q = await v3Quoter.quoteExactInputSingle.staticCall({
+              tokenIn: tokenAddr,
+              tokenOut: wNative,
+              amountIn,
+              fee: resolvedV3Fee,
+              sqrtPriceLimitX96: 0n
+            });
+            expectedOut = q.amountOut ?? q[0];
+          } else {
+            v2Path = isUsdtOut
+              ? [tokenAddr, usdtAddr]
+              : resolvedRoute === 'v2_bnb_usdt'
+                ? [tokenAddr, usdtAddr, wNative]
+                : [tokenAddr, wNative];
+            const amounts = await v2Router.getAmountsOut(amountIn, v2Path);
+            expectedOut = amounts[amounts.length - 1];
+          }
+
+          const minOut = expectedOut * (10000n - slippageBps) / 10000n;
+          const outFmt = formatUnitsSafe(expectedOut, outDecimals, 5);
+
+          if (dryRun) {
+            await sleep(140);
+            onStep({
+              index: i,
+              wallet: w,
+              status: 'simulated',
+              amount: `${inFormatted} ${tokenSymbol} -> ~${outFmt} ${outSymbol}`,
+              message: `[模拟 ${routeTag}] 卖出 ${pct}%，预计换回 ~${outFmt} ${outSymbol}`
+            });
+          } else {
+            const spender = resolvedRoute === 'v3_bnb' ? v3RouterAddr : v2RouterAddr;
+            const allowance = await tokenContract.allowance(w.address, spender);
+            if (allowance < amountIn) {
+              onStep({ index: i, wallet: w, status: 'sending', message: `正在自动授权 ${tokenSymbol}...` });
+              const appTx = await tokenContract.approve(spender, ethers.MaxUint256, txOverrides);
+              await appTx.wait();
+            }
+            let tx;
+            if (resolvedRoute === 'v3_bnb') {
+              const swapCall = v3Iface.encodeFunctionData('exactInputSingle', [{
+                tokenIn: tokenAddr,
+                tokenOut: wNative,
+                fee: resolvedV3Fee,
+                recipient: v3RouterAddr,
+                deadline,
+                amountIn,
+                amountOutMinimum: minOut,
+                sqrtPriceLimitX96: 0n
+              }]);
+              const unwrapCall = v3Iface.encodeFunctionData('unwrapWETH9', [minOut, w.address]);
+              tx = await v3Router['multicall(bytes[])']([swapCall, unwrapCall], txOverrides);
+            } else if (isUsdtOut) {
+              tx = await v2Router.swapExactTokensForTokensSupportingFeeOnTransferTokens(
+                amountIn, minOut, v2Path, w.address, deadline, txOverrides
+              );
+            } else {
+              tx = await v2Router.swapExactTokensForETHSupportingFeeOnTransferTokens(
+                amountIn, minOut, v2Path, w.address, deadline, txOverrides
+              );
+            }
+            onStep({
+              index: i,
+              wallet: w,
+              status: 'confirmed',
+              amount: `${inFormatted} ${tokenSymbol} -> ~${outFmt} ${outSymbol}`,
+              txHash: tx.hash,
+              message: `[${routeTag}] 已广播卖出 ${inFormatted} ${tokenSymbol}`
+            });
+          }
+        }
+      } catch (err) {
+        onStep({
+          index: i,
+          wallet: w,
+          status: 'failed',
+          message: err.shortMessage || err.message
+        });
+      }
+
+      if (workerCount === 1 && i < wallets.length - 1 && !(signal && signal.aborted)) {
+        const waitMs = Math.round(randomBetween(delayMinSec, delayMaxSec) * 1000);
+        if (waitMs > 0) await sleep(dryRun ? Math.min(waitMs, 260) : waitMs);
+      }
+    };
+
+    if (workerCount === 1) {
+      for (let i = 0; i < wallets.length; i++) {
+        if (signal && signal.aborted) {
+          onStep({ index: i, wallet: wallets[i], status: 'aborted', message: 'Swap 任务已中止' });
+          break;
+        }
+        await runOne(wallets[i], i);
+      }
+    } else {
+      await runPool(wallets, workerCount, async (w, i) => runOne(w, i));
+    }
+  }
+
+  // Poll new blocks for ERC20 Transfer events involving watched smart-money addresses
+  const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+  const IGNORED_BASE_TOKENS = new Set([
+    '0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c', // WBNB
+    '0x55d398326f99059ff775485246999027b3197955', // BSC USDT
+    '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', // BSC USDC
+    '0xe9e7cea3dedca5984780bafc599bd69add087d56', // BUSD
+    '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2', // WETH
+    '0xdac17f958d2ee523a2206206994597c13d831ec7', // ETH USDT
+    '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'  // ETH USDC
+  ]);
+
+  function padTopicAddress(addr) {
+    return ethers.zeroPadValue(ethers.getAddress(addr), 32).toLowerCase();
+  }
+
+  async function scanCopyTradeBlocks({ rpcUrl, watchedAddresses, fromBlock, toBlock }) {
+    const provider = createProvider(rpcUrl);
+    const paddedList = watchedAddresses.map(a => padTopicAddress(a));
+    if (!paddedList.length) return [];
+
+    // Fetch transfers where watched address is receiver (BUY) or sender (SELL)
+    const [buyLogs, sellLogs] = await Promise.all([
+      provider.getLogs({ fromBlock, toBlock, topics: [TRANSFER_TOPIC, null, paddedList] }).catch(() => []),
+      provider.getLogs({ fromBlock, toBlock, topics: [TRANSFER_TOPIC, paddedList, null] }).catch(() => [])
+    ]);
+
+    const seenKeys = new Set();
+    const signals = [];
+
+    const processLog = (log, side) => {
+      const tokenAddr = log.address.toLowerCase();
+      if (IGNORED_BASE_TOKENS.has(tokenAddr)) return;
+      const topicAddr = side === 'buy' ? log.topics[2] : log.topics[1];
+      const targetAddr = ethers.getAddress('0x' + topicAddr.slice(26));
+      const key = `${log.transactionHash}_${targetAddr.toLowerCase()}_${tokenAddr}_${side}`;
+      if (seenKeys.has(key)) return;
+      seenKeys.add(key);
+
+      signals.push({
+        txHash: log.transactionHash,
+        blockNumber: log.blockNumber,
+        targetAddress: targetAddr,
+        tokenAddress: ethers.getAddress(log.address),
+        side, // 'buy' | 'sell'
+        rawAmount: log.data && log.data !== '0x' ? BigInt(log.data) : 0n
+      });
+    };
+
+    buyLogs.forEach(l => processLog(l, 'buy'));
+    sellLogs.forEach(l => processLog(l, 'sell'));
+
+    // Enrich with token symbol (best-effort)
+    const uniqueTokens = [...new Set(signals.map(s => s.tokenAddress))];
+    const metaMap = {};
+    await Promise.all(uniqueTokens.map(async (tAddr) => {
+      try {
+        const c = new ethers.Contract(tAddr, ERC20_ABI, provider);
+        const [sym, dec] = await Promise.all([c.symbol().catch(() => 'TOKEN'), c.decimals().catch(() => 18)]);
+        metaMap[tAddr] = { symbol: sym, decimals: Number(dec) };
+      } catch {
+        metaMap[tAddr] = { symbol: 'TOKEN', decimals: 18 };
+      }
+    }));
+
+    return signals.map(s => {
+      const m = metaMap[s.tokenAddress] || { symbol: 'TOKEN', decimals: 18 };
+      return {
+        ...s,
+        tokenSymbol: m.symbol,
+        amountFormatted: formatUnitsSafe(s.rawAmount, m.decimals, 4)
+      };
+    });
+  }
+
+  global.EvmEngine = {
+    ERC20_ABI,
+    DEX_V2_ROUTER_ABI,
+    DEX_V3_QUOTER_ABI,
+    DEX_V3_ROUTER_ABI,
+    formatUnitsSafe,
+    checkRpcHealth,
+    generateWallets,
+    parseBulkPrivateKeys,
+    fetchBalances,
+    fetchTokenMeta,
+    detectBestSwapRoute,
+    scanCopyTradeBlocks,
+    executeDisperse,
+    executeCollect,
+    executeBatchSign,
+    executeBatchContractCall,
+    executeBatchSwap
+  };
+})(window);
+
+</script>
+<script>
+// Main Workbench UI Controller
+(function () {
+  const state = {
+    password: null,
+    wallets: [],
+    selectedIds: new Set(),
+    balances: {}, // address -> { nativeWei, nativeFormatted, nonce, tokenRaw, tokenFormatted, error }
+    chains: ChainRegistry.loadChains(),
+    tokensByChain: ChainRegistry.loadTokens(),
+    activeChainId: 'bsc',
+    activeTokenAddress: '', // '' means native only
+    swapSide: 'buy', // 'buy' | 'sell'
+    logs: [],
+    lastSignatures: [],
+    activeAbortController: null,
+    ethersReady: Boolean(window.ethers)
+  };
+
+  // DOM helpers
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const shortAddr = (a) => a ? `${a.slice(0, 6)}...${a.slice(-4)}` : '';
+
+  function toast(msg, type = 'info') {
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.textContent = msg;
+    $('toast-container').appendChild(el);
+    setTimeout(() => el.remove(), 3400);
+  }
+
+  function addLog(msg, level = 'info') {
+    const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    state.logs.push({ time, msg, level });
+    if (state.logs.length > 400) state.logs.shift();
+    const line = document.createElement('div');
+    line.className = 'log-line';
+    line.innerHTML = `<span class="log-time">[${time}]</span><span class="log-${level}">${esc(msg)}</span>`;
+    const body = $('log-body');
+    body.appendChild(line);
+    body.scrollTop = body.scrollHeight;
+    $('log-count').textContent = `(${state.logs.length})`;
+  }
+
+  async function copyText(text, label = '内容') {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(`已复制${label}`, 'success');
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      toast(`已复制${label}`, 'success');
+    }
+  }
+
+  function getActiveChain() {
+    return state.chains.find(c => c.id === state.activeChainId) || state.chains[0];
+  }
+
+  function getActiveTokens() {
+    return state.tokensByChain[state.activeChainId] || [];
+  }
+
+  function getActiveToken() {
+    if (!state.activeTokenAddress) return null;
+    return getActiveTokens().find(t => t.address.toLowerCase() === state.activeTokenAddress.toLowerCase()) || null;
+  }
+
+  function getSelectedWallets() {
+    return state.wallets.filter(w => state.selectedIds.has(w.id));
+  }
+
+  async function persistVault() {
+    if (!state.password) return;
+    await VaultCrypto.saveVault({ wallets: state.wallets }, state.password);
+  }
+
+  // Modal helpers
+  function openModal(title, bodyHtml, buttons = []) {
+    $('modal-title').textContent = title;
+    $('modal-body').innerHTML = bodyHtml;
+    const footer = $('modal-footer');
+    footer.innerHTML = '';
+    buttons.forEach(b => {
+      const btn = document.createElement('button');
+      btn.className = `btn ${b.cls || ''}`;
+      btn.textContent = b.text;
+      btn.onclick = () => b.onClick && b.onClick();
+      footer.appendChild(btn);
+    });
+    $('modal-backdrop').classList.remove('hidden');
+  }
+
+  function closeModal() {
+    $('modal-backdrop').classList.add('hidden');
+  }
+
+  // ==================== LOCK / UNLOCK FLOW ====================
+  function initLockScreen() {
+    $('lock-screen').classList.remove('hidden');
+    $('app-shell').classList.add('hidden');
+    if (VaultCrypto.hasStoredVault()) {
+      $('vault-unlock-view').classList.remove('hidden');
+      $('vault-create-view').classList.add('hidden');
+      setTimeout(() => $('unlock-pwd').focus(), 50);
+    } else {
+      $('vault-create-view').classList.remove('hidden');
+      $('vault-unlock-view').classList.add('hidden');
+      setTimeout(() => $('create-pwd').focus(), 50);
+    }
+  }
+
+  async function enterWorkbench(password, wallets) {
+    state.password = password;
+    state.wallets = wallets || [];
+    state.selectedIds = new Set(state.wallets.map(w => w.id));
+    $('lock-screen').classList.add('hidden');
+    $('app-shell').classList.remove('hidden');
+    renderAll();
+    addLog(`保险库已解锁，当前加载 ${state.wallets.length} 个钱包地址`, 'success');
+    checkActiveRpc();
+  }
+
+  function lockWorkbench() {
+    state.password = null;
+    state.wallets = [];
+    state.selectedIds.clear();
+    state.balances = {};
+    $('unlock-pwd').value = '';
+    initLockScreen();
+    toast('保险库已锁定', 'info');
+  }
+
+  async function handleRestoreFile(file) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const json = JSON.parse(text);
+      openModal(
+        '输入备份文件的主密码',
+        `<div class="form-group">
+          <label class="form-label">解密密码</label>
+          <input id="restore-pwd-input" type="password" class="input" placeholder="输入创建此备份时的主密码" />
+        </div>`,
+        [
+          { text: '取消', onClick: closeModal },
+          {
+            text: '解密并恢复',
+            cls: 'btn-primary',
+            onClick: async () => {
+              const pwd = $('restore-pwd-input').value;
+              try {
+                const decrypted = await VaultCrypto.decryptPayload(json, pwd);
+                if (!Array.isArray(decrypted.wallets)) throw new Error('备份中未找到钱包列表');
+                await VaultCrypto.saveVault(decrypted, pwd);
+                closeModal();
+                toast(`成功恢复 ${decrypted.wallets.length} 个钱包`, 'success');
+                enterWorkbench(pwd, decrypted.wallets);
+              } catch (err) {
+                toast(err.message, 'error');
+              }
+            }
+          }
+        ]
+      );
+    } catch {
+      toast('无法解析 JSON 备份文件', 'error');
+    }
+  }
+
+  // ==================== RENDERING ====================
+  function renderChainSelectors() {
+    const chainSel = $('chain-select');
+    chainSel.innerHTML = state.chains.map(c =>
+      `<option value="${esc(c.id)}" ${c.id === state.activeChainId ? 'selected' : ''}>${esc(c.name)}</option>`
+    ).join('');
+
+    const chain = getActiveChain();
+    const tokens = getActiveTokens();
+    const tokenSel = $('token-select');
+    tokenSel.innerHTML = `<option value="">仅原生币 (${esc(chain.symbol)})</option>` +
+      tokens.map(t => `<option value="${esc(t.address)}" ${t.address.toLowerCase() === state.activeTokenAddress.toLowerCase() ? 'selected' : ''}>${esc(t.symbol)} (ERC20)</option>`).join('');
+
+    // Asset dropdowns in Disperse & Collect
+    const assetOptions = `<option value="">原生币 (${esc(chain.symbol)})</option>` +
+      tokens.map(t => `<option value="${esc(t.address)}">${esc(t.symbol)} (${shortAddr(t.address)})</option>`).join('');
+    $('disperse-asset').innerHTML = assetOptions;
+    $('collect-asset').innerHTML = assetOptions;
+
+    $('stat-native-symbol').textContent = chain.symbol;
+    const activeToken = getActiveToken();
+    $('stat-token-symbol').textContent = activeToken ? activeToken.symbol : '未选择';
+    $('col-token-header').textContent = activeToken ? `${activeToken.symbol} 余额` : 'ERC20 余额';
+
+    // Sync Swap tab defaults with active chain
+    if ($('swap-router-address')) {
+      $('swap-router-address').value = chain.dexRouter || '';
+      $('swap-native-sym').textContent = $('swap-route-mode')?.value === 'v2_usdt' ? 'USDT' : chain.symbol;
+      if (typeof updateSwapSummary === 'function') updateSwapSummary();
+    }
+  }
+
+  function renderWalletPickers() {
+    const options = state.wallets.map((w, i) =>
+      `<option value="${esc(w.id)}">#${i + 1} ${esc(w.label)} (${shortAddr(w.address)})</option>`
+    ).join('');
+    $('disperse-source-select').innerHTML = options || '<option value="">暂无钱包</option>';
+    $('collect-dest-select').innerHTML = `<option value="">-- 选择钱包作为归集目标 --</option>` + options;
+  }
+
+  function getFilteredWallets() {
+    const q = ($('wallet-search').value || '').trim().toLowerCase();
+    const grp = $('group-filter').value || 'ALL';
+    return state.wallets.filter(w => {
+      if (grp !== 'ALL' && w.group !== grp) return false;
+      if (!q) return true;
+      return w.label.toLowerCase().includes(q) ||
+        w.address.toLowerCase().includes(q) ||
+        (w.note || '').toLowerCase().includes(q) ||
+        (w.group || '').toLowerCase().includes(q);
+    });
+  }
+
+  function renderGroupFilter() {
+    const prev = $('group-filter').value || 'ALL';
+    const groups = Array.from(new Set(state.wallets.map(w => w.group || '默认分组')));
+    $('group-filter').innerHTML = `<option value="ALL">全部分组 (${groups.length})</option>` +
+      groups.map(g => `<option value="${esc(g)}" ${g === prev ? 'selected' : ''}>${esc(g)}</option>`).join('');
+    $('stat-groups-info').textContent = `分组数: ${groups.length}`;
+  }
+
+  function renderStats() {
+    const selectedCount = state.selectedIds.size;
+    $('nav-wallet-count').textContent = state.wallets.length;
+    $('sidebar-selected-count').textContent = selectedCount;
+    $('stat-total-wallets').textContent = state.wallets.length;
+    $('stat-selected-wallets').textContent = selectedCount;
+    if ($('swap-target-count')) $('swap-target-count').textContent = selectedCount;
+    if ($('copy-wallet-count')) $('copy-wallet-count').textContent = selectedCount;
+    if (typeof renderSwapWalletChips === 'function') renderSwapWalletChips();
+    if (typeof updateSwapSummary === 'function') updateSwapSummary();
+    $('disperse-target-count').textContent = selectedCount;
+    $('collect-source-count').textContent = selectedCount;
+    $('contract-target-count').textContent = selectedCount;
+
+    let nativeSum = 0n;
+    let nativeNonZero = 0;
+    let tokenSum = 0n;
+    let tokenNonZero = 0;
+    const activeToken = getActiveToken();
+
+    state.wallets.forEach(w => {
+      const b = state.balances[w.address];
+      if (!b || b.error) return;
+      if (b.nativeWei > 0n) {
+        nativeSum += b.nativeWei;
+        nativeNonZero++;
+      }
+      if (activeToken && b.tokenRaw > 0n) {
+        tokenSum += b.tokenRaw;
+        tokenNonZero++;
+      }
+    });
+
+    $('stat-native-total').textContent = window.ethers ? EvmEngine.formatUnitsSafe(nativeSum, 18, 6) : '0';
+    $('stat-native-nonzero').textContent = `有余额地址: ${nativeNonZero} / ${state.wallets.length}`;
+    if (activeToken && window.ethers) {
+      $('stat-token-total').textContent = EvmEngine.formatUnitsSafe(tokenSum, activeToken.decimals, 6);
+      $('stat-token-sub').textContent = `有余额地址: ${tokenNonZero} / ${state.wallets.length}`;
+    } else {
+      $('stat-token-total').textContent = '-';
+      $('stat-token-sub').textContent = '可在顶部切换 ERC20';
+    }
+  }
+
+  function renderWalletTable() {
+    const chain = getActiveChain();
+    const activeToken = getActiveToken();
+    const list = getFilteredWallets();
+    const tbody = $('wallet-table-body');
+
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--text-muted);padding:26px;">
+        暂无匹配的钱包地址。可前往左侧「批量生成 / 导入」一键生成 30 个钱包。
+      </td></tr>`;
+      $('table-check-all').checked = false;
+      return;
+    }
+
+    const allVisibleChecked = list.every(w => state.selectedIds.has(w.id));
+    $('table-check-all').checked = allVisibleChecked;
+
+    tbody.innerHTML = list.map((w, idx) => {
+      const checked = state.selectedIds.has(w.id);
+      const b = state.balances[w.address];
+      const nativeTxt = b ? b.nativeFormatted : '-';
+      const tokenTxt = activeToken ? (b && b.tokenFormatted !== null ? b.tokenFormatted : '-') : '-';
+      const nonceTxt = b ? b.nonce : '-';
+      const explorerUrl = chain.explorer ? `${chain.explorer}/address/${w.address}` : '#';
+
+      return `<tr class="${checked ? 'selected-row' : ''}" data-id="${esc(w.id)}">
+        <td><input type="checkbox" class="row-check" data-id="${esc(w.id)}" ${checked ? 'checked' : ''} /></td>
+        <td class="mono" style="color:var(--text-muted);">${idx + 1}</td>
+        <td><strong>${esc(w.label)}</strong></td>
+        <td><span class="tag tag-accent">${esc(w.group || '默认分组')}</span></td>
+        <td class="mono">
+          <span class="copy-addr" data-addr="${esc(w.address)}" style="cursor:pointer;" title="点击复制完整地址: ${esc(w.address)}">${shortAddr(w.address)}</span>
+          ${chain.explorer ? `<a class="explorer-link" href="${esc(explorerUrl)}" target="_blank" rel="noopener" title="在区块浏览器查看" style="margin-left:6px;font-size:11px;">↗</a>` : ''}
+        </td>
+        <td class="mono">${esc(nativeTxt)}</td>
+        <td class="mono">${esc(tokenTxt)}</td>
+        <td class="mono" style="color:var(--text-secondary);">${esc(nonceTxt)}</td>
+        <td style="color:var(--text-secondary);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(w.note || '')}">${esc(w.note || '-')}</td>
+        <td style="text-align:right;white-space:nowrap;">
+          <button class="btn btn-ghost btn-xs btn-edit-wallet" data-id="${esc(w.id)}" title="编辑标签/分组/备注">✏️</button>
+          <button class="btn btn-ghost btn-xs btn-reveal-pk" data-id="${esc(w.id)}" title="查看私钥">🔑</button>
+          <button class="btn btn-ghost btn-xs btn-del-wallet" data-id="${esc(w.id)}" title="删除" style="color:var(--danger);">✕</button>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  function renderNetworksTab() {
+    const container = $('chains-list');
+    container.innerHTML = state.chains.map(c => `
+      <div style="padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;background:var(--bg-root);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong>${esc(c.name)} <span class="tag">${esc(c.symbol)} · ID ${c.chainId}</span></strong>
+          ${c.id === state.activeChainId ? '<span class="tag tag-success">当前使用</span>' : `<button class="btn btn-xs btn-switch-chain" data-id="${esc(c.id)}">切换</button>`}
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input class="input input-sm mono chain-rpc-input" data-id="${esc(c.id)}" value="${esc(c.rpcUrl)}" style="flex:1;" />
+          <button class="btn btn-xs btn-save-rpc" data-id="${esc(c.id)}">保存 RPC</button>
+        </div>
+      </div>
+    `).join('');
+
+    const tokens = getActiveTokens();
+    const tContainer = $('tokens-list');
+    if (!tokens.length) {
+      tContainer.innerHTML = `<div style="color:var(--text-muted);font-size:12.5px;">当前网络尚未添加 ERC20 代币</div>`;
+    } else {
+      tContainer.innerHTML = tokens.map(t => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;background:var(--bg-root);">
+          <div>
+            <strong>${esc(t.symbol)}</strong> <span class="tag">decimals: ${t.decimals}</span>
+            <div class="mono" style="font-size:11.5px;color:var(--text-muted);">${esc(t.address)}</div>
+          </div>
+          <button class="btn btn-danger btn-xs btn-del-token" data-addr="${esc(t.address)}">移除</button>
+        </div>
+      `).join('');
+    }
+  }
+
+  function renderAll() {
+    renderChainSelectors();
+    renderGroupFilter();
+    renderWalletTable();
+    renderWalletPickers();
+    renderStats();
+    renderNetworksTab();
+  }
+
+  // ==================== RPC & BALANCES ====================
+  async function checkActiveRpc() {
+    if (!window.ethers) return;
+    const chain = getActiveChain();
+    $('rpc-dot').className = 'status-dot loading';
+    $('rpc-status-text').textContent = '检测中...';
+    try {
+      const info = await EvmEngine.checkRpcHealth(chain.rpcUrl);
+      $('rpc-dot').className = 'status-dot online';
+      $('rpc-status-text').textContent = `${info.latencyMs}ms · ${info.gasGwei} Gwei`;
+      $('stat-gas').textContent = `${info.gasGwei} Gwei`;
+      $('stat-block').textContent = `Block #${info.blockNumber.toLocaleString()}`;
+      addLog(`RPC 连接正常 (${chain.name}): 延迟 ${info.latencyMs}ms, Block #${info.blockNumber}, Gas ${info.gasGwei} Gwei`, 'info');
+    } catch (err) {
+      $('rpc-dot').className = 'status-dot offline';
+      $('rpc-status-text').textContent = 'RPC 连接失败';
+      $('stat-gas').textContent = '- Gwei';
+      addLog(`RPC 连接失败 (${chain.name}): ${err.message}`, 'error');
+    }
+  }
+
+  async function refreshBalances() {
+    if (!window.ethers) return toast('Ethers.js 尚未加载完成', 'error');
+    if (!state.wallets.length) return toast('当前没有钱包可查询', 'info');
+    const chain = getActiveChain();
+    const token = getActiveToken();
+    const btn = $('btn-refresh-balances');
+    btn.disabled = true;
+    btn.textContent = '查询中 0%...';
+    addLog(`开始并发查询 ${state.wallets.length} 个地址余额 (${chain.name}${token ? ' + ' + token.symbol : ''})...`, 'info');
+
+    try {
+      const results = await EvmEngine.fetchBalances({
+        wallets: state.wallets,
+        rpcUrl: chain.rpcUrl,
+        token,
+        concurrency: 6,
+        onProgress: (done, total, res) => {
+          state.balances[res.address] = res;
+          const pct = Math.round((done / total) * 100);
+          btn.textContent = `查询中 ${pct}%...`;
+        }
+      });
+      const errCount = results.filter(r => r.error).length;
+      renderWalletTable();
+      renderStats();
+      addLog(`余额刷新完成：成功 ${results.length - errCount}，失败 ${errCount}`, errCount ? 'warn' : 'success');
+      toast('余额刷新完成', 'success');
+    } catch (err) {
+      addLog(`余额查询异常: ${err.message}`, 'error');
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🔄 批量刷新余额';
+    }
+  }
+
+  // ==================== WALLET ACTIONS ====================
+  function openEditWalletModal(walletId) {
+    const w = state.wallets.find(x => x.id === walletId);
+    if (!w) return;
+    openModal(
+      `编辑钱包 - ${w.label}`,
+      `<div class="form-group">
+        <label class="form-label">标签名称</label>
+        <input id="edit-w-label" class="input" value="${esc(w.label)}" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">分组</label>
+        <input id="edit-w-group" class="input" value="${esc(w.group || '')}" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">备注</label>
+        <input id="edit-w-note" class="input" value="${esc(w.note || '')}" />
+      </div>`,
+      [
+        { text: '取消', onClick: closeModal },
+        {
+          text: '保存修改',
+          cls: 'btn-primary',
+          onClick: async () => {
+            w.label = $('edit-w-label').value.trim() || w.label;
+            w.group = $('edit-w-group').value.trim() || '默认分组';
+            w.note = $('edit-w-note').value.trim();
+            await persistVault();
+            closeModal();
+            renderAll();
+            toast('钱包信息已更新', 'success');
+          }
+        }
+      ]
+    );
+  }
+
+  function openRevealPkModal(walletId) {
+    const w = state.wallets.find(x => x.id === walletId);
+    if (!w) return;
+    openModal(
+      `私钥查看 - ${w.label}`,
+      `<div class="alert alert-danger">⚠️ 私钥拥有该地址资产的全部控制权，切勿泄露或截图发送给他人！</div>
+      <div class="form-group">
+        <label class="form-label">钱包地址</label>
+        <input class="input mono" readonly value="${esc(w.address)}" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">明文私钥</label>
+        <input id="reveal-pk-field" class="input mono" readonly value="${esc(w.privateKey)}" />
+      </div>`,
+      [
+        { text: '复制私钥', cls: 'btn-warning', onClick: () => copyText(w.privateKey, '私钥') },
+        { text: '关闭', cls: 'btn-primary', onClick: closeModal }
+      ]
+    );
+  }
+
+  function renderStatusBadge(status) {
+    const map = {
+      sending: ['tag-warning', '执行中'],
+      simulated: ['tag-purple', '模拟通过'],
+      confirmed: ['tag-success', '已广播'],
+      skipped: ['tag', '已跳过'],
+      failed: ['tag-danger', '失败'],
+      aborted: ['tag-danger', '已中止']
+    };
+    const [cls, label] = map[status] || ['tag', status];
+    return `<span class="tag ${cls}">${label}</span>`;
+  }
+
+  function downloadFile(filename, content, mime = 'application/json') {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // ==================== EVENT BINDINGS ====================
+  function bindEvents() {
+    // Ethers ready listener
+    window.addEventListener('ethers-ready', () => {
+      state.ethersReady = true;
+      $('ethers-loading-banner').classList.add('hidden');
+      if (state.password) checkActiveRpc();
+    });
+    window.addEventListener('ethers-failed', () => {
+      $('ethers-loading-banner').className = 'alert alert-danger';
+      $('ethers-loading-banner').textContent = '⚠️ Ethers.js CDN 加载失败，请检查网络连接后刷新页面。';
+      $('ethers-loading-banner').classList.remove('hidden');
+    });
+    if (!window.ethers) {
+      $('ethers-loading-banner').classList.remove('hidden');
+    }
+
+    // Lock screen: Create Vault
+    $('btn-create-vault').onclick = async () => {
+      if (!window.ethers) return toast('Ethers.js 正在加载，请稍候 1 秒再试', 'info');
+      const pwd = $('create-pwd').value;
+      const pwd2 = $('create-pwd-confirm').value;
+      if (pwd.length < 6) return toast('主密码至少需要 6 位', 'error');
+      if (pwd !== pwd2) return toast('两次输入的密码不一致', 'error');
+
+      let initialWallets = [];
+      if ($('create-auto-30').checked) {
+        const res = EvmEngine.generateWallets({ count: 30, mode: 'random', prefix: 'Wallet', group: '默认组', startIndex: 1 });
+        initialWallets = res.wallets;
+      }
+      try {
+        await VaultCrypto.saveVault({ wallets: initialWallets }, pwd);
+        toast(`保险库创建成功${initialWallets.length ? '，已生成 30 个钱包' : ''}`, 'success');
+        enterWorkbench(pwd, initialWallets);
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    };
+
+    // Lock screen: Unlock Vault
+    const doUnlock = async () => {
+      const pwd = $('unlock-pwd').value;
+      if (!pwd) return toast('请输入主密码', 'error');
+      try {
+        const data = await VaultCrypto.loadVault(pwd);
+        enterWorkbench(pwd, data.wallets || []);
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    };
+    $('btn-unlock-vault').onclick = doUnlock;
+    $('unlock-pwd').addEventListener('keydown', e => { if (e.key === 'Enter') doUnlock(); });
+
+    $('btn-restore-from-lock').onclick = () => $('lock-restore-file').click();
+    $('btn-restore-from-unlock').onclick = () => $('lock-restore-file').click();
+    $('lock-restore-file').onchange = (e) => { handleRestoreFile(e.target.files[0]); e.target.value = ''; };
+
+    $('btn-reset-vault-lock').onclick = () => {
+      if (!confirm('确定要清空本地所有已加密钱包吗？清空后若无备份文件将无法找回！')) return;
+      VaultCrypto.clearVault();
+      toast('本地保险库已清空', 'info');
+      initLockScreen();
+    };
+
+    $('btn-lock-app').onclick = lockWorkbench;
+
+    // Sidebar tab switching
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.onclick = () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n === btn));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== `tab-${tab}`));
+      };
+    });
+
+    // Topbar controls
+    $('chain-select').onchange = (e) => {
+      state.activeChainId = e.target.value;
+      state.activeTokenAddress = '';
+      state.balances = {};
+      renderAll();
+      checkActiveRpc();
+    };
+    $('token-select').onchange = (e) => {
+      state.activeTokenAddress = e.target.value;
+      renderWalletTable();
+      renderStats();
+    };
+    $('rpc-status-box').onclick = checkActiveRpc;
+    $('btn-refresh-balances').onclick = refreshBalances;
+
+    // Wallet table filters & selection
+    $('wallet-search').oninput = renderWalletTable;
+    $('group-filter').onchange = renderWalletTable;
+
+    $('table-check-all').onchange = (e) => {
+      const visible = getFilteredWallets();
+      visible.forEach(w => e.target.checked ? state.selectedIds.add(w.id) : state.selectedIds.delete(w.id));
+      renderWalletTable();
+      renderStats();
+    };
+    $('btn-select-all').onclick = () => {
+      getFilteredWallets().forEach(w => state.selectedIds.add(w.id));
+      renderWalletTable();
+      renderStats();
+    };
+    $('btn-select-none').onclick = () => {
+      state.selectedIds.clear();
+      renderWalletTable();
+      renderStats();
+    };
+    $('btn-select-invert').onclick = () => {
+      getFilteredWallets().forEach(w => state.selectedIds.has(w.id) ? state.selectedIds.delete(w.id) : state.selectedIds.add(w.id));
+      renderWalletTable();
+      renderStats();
+    };
+    $('btn-select-nonzero').onclick = () => {
+      state.selectedIds.clear();
+      const activeToken = getActiveToken();
+      state.wallets.forEach(w => {
+        const b = state.balances[w.address];
+        if (!b || b.error) return;
+        if (b.nativeWei > 0n || (activeToken && b.tokenRaw > 0n)) state.selectedIds.add(w.id);
+      });
+      renderWalletTable();
+      renderStats();
+      toast(`已选中 ${state.selectedIds.size} 个有余额地址`, 'info');
+    };
+
+    $('btn-copy-addresses').onclick = () => {
+      const sel = getSelectedWallets();
+      if (!sel.length) return toast('请先勾选钱包', 'info');
+      copyText(sel.map(w => w.address).join('\n'), `${sel.length} 个钱包地址`);
+    };
+
+    $('btn-batch-group').onclick = () => {
+      const sel = getSelectedWallets();
+      if (!sel.length) return toast('请先勾选要修改分组的钱包', 'info');
+      openModal(
+        `批量修改 ${sel.length} 个钱包的分组`,
+        `<div class="form-group">
+          <label class="form-label">新分组名称</label>
+          <input id="batch-group-input" class="input" placeholder="例如：A组 / 空投组 / 主号组" />
+        </div>`,
+        [
+          { text: '取消', onClick: closeModal },
+          {
+            text: '确认修改',
+            cls: 'btn-primary',
+            onClick: async () => {
+              const g = $('batch-group-input').value.trim();
+              if (!g) return toast('请输入分组名称', 'error');
+              sel.forEach(w => { w.group = g; });
+              await persistVault();
+              closeModal();
+              renderAll();
+              toast(`已将 ${sel.length} 个钱包移至「${g}」`, 'success');
+            }
+          }
+        ]
+      );
+    };
+
+    $('btn-batch-delete').onclick = async () => {
+      const sel = getSelectedWallets();
+      if (!sel.length) return toast('请先勾选要删除的钱包', 'info');
+      if (!confirm(`确定删除选中的 ${sel.length} 个钱包吗？删除前请确保已备份私钥！`)) return;
+      state.wallets = state.wallets.filter(w => !state.selectedIds.has(w.id));
+      state.selectedIds.clear();
+      await persistVault();
+      renderAll();
+      addLog(`已批量删除 ${sel.length} 个钱包`, 'warn');
+      toast(`已删除 ${sel.length} 个钱包`, 'info');
+    };
+
+    // Delegate wallet table row actions
+    $('wallet-table-body').onclick = async (e) => {
+      const check = e.target.closest('.row-check');
+      if (check) {
+        const id = check.dataset.id;
+        check.checked ? state.selectedIds.add(id) : state.selectedIds.delete(id);
+        renderWalletTable();
+        renderStats();
+        return;
+      }
+      const copyEl = e.target.closest('.copy-addr');
+      if (copyEl) return copyText(copyEl.dataset.addr, '钱包地址');
+
+      const editBtn = e.target.closest('.btn-edit-wallet');
+      if (editBtn) return openEditWalletModal(editBtn.dataset.id);
+
+      const pkBtn = e.target.closest('.btn-reveal-pk');
+      if (pkBtn) return openRevealPkModal(pkBtn.dataset.id);
+
+      const delBtn = e.target.closest('.btn-del-wallet');
+      if (delBtn) {
+        const id = delBtn.dataset.id;
+        const w = state.wallets.find(x => x.id === id);
+        if (!w || !confirm(`确定删除钱包「${w.label}」(${shortAddr(w.address)}) 吗？`)) return;
+        state.wallets = state.wallets.filter(x => x.id !== id);
+        state.selectedIds.delete(id);
+        await persistVault();
+        renderAll();
+        toast('钱包已删除', 'info');
+      }
+    };
+
+    // ==================== CREATE / IMPORT ====================
+    $('btn-generate-wallets').onclick = async () => {
+      const count = Math.min(200, Math.max(1, parseInt($('gen-count').value, 10) || 30));
+      const mode = $('gen-mode').value;
+      const prefix = $('gen-prefix').value.trim() || 'Wallet';
+      const group = $('gen-group').value.trim() || '默认分组';
+
+      const { wallets, mnemonicPhrase } = EvmEngine.generateWallets({
+        count,
+        mode,
+        prefix,
+        group,
+        startIndex: state.wallets.length + 1
+      });
+      state.wallets.push(...wallets);
+      wallets.forEach(w => state.selectedIds.add(w.id));
+      await persistVault();
+      renderAll();
+
+      if (mnemonicPhrase) {
+        $('gen-mnemonic-text').textContent = mnemonicPhrase;
+        $('gen-mnemonic-box').classList.remove('hidden');
+      } else {
+        $('gen-mnemonic-box').classList.add('hidden');
+      }
+      addLog(`批量生成 ${wallets.length} 个钱包 (${mode === 'hd' ? 'HD 派生' : '独立随机'})，分组「${group}」`, 'success');
+      toast(`成功生成 ${wallets.length} 个钱包`, 'success');
+    };
+
+    $('btn-copy-gen-mnemonic').onclick = () => copyText($('gen-mnemonic-text').textContent, 'HD 助记词');
+
+    $('btn-import-mnemonic').onclick = async () => {
+      const phrase = $('import-mnemonic').value.trim();
+      const count = Math.min(200, Math.max(1, parseInt($('import-hd-count').value, 10) || 30));
+      const prefix = $('import-hd-prefix').value.trim() || 'HD';
+      const group = $('import-hd-group').value.trim() || 'HD导入组';
+      if (!phrase) return toast('请输入助记词', 'error');
+      try {
+        const { wallets } = EvmEngine.generateWallets({
+          count,
+          mode: 'hd',
+          prefix,
+          group,
+          startIndex: 1,
+          existingMnemonic: phrase
+        });
+        const existing = new Set(state.wallets.map(w => w.address.toLowerCase()));
+        const unique = wallets.filter(w => !existing.has(w.address.toLowerCase()));
+        state.wallets.push(...unique);
+        unique.forEach(w => state.selectedIds.add(w.id));
+        await persistVault();
+        $('import-mnemonic').value = '';
+        renderAll();
+        addLog(`从助记词派生导入 ${unique.length} 个新钱包（跳过 ${wallets.length - unique.length} 个重复地址）`, 'success');
+        toast(`成功导入 ${unique.length} 个钱包`, 'success');
+      } catch (err) {
+        toast(`助记词无效: ${err.message}`, 'error');
+      }
+    };
+
+    $('btn-import-pks').onclick = async () => {
+      const raw = $('import-pks').value.trim();
+      if (!raw) return toast('请粘贴私钥列表', 'error');
+      const group = $('import-pk-group').value.trim() || '导入分组';
+      const { imported, errors } = EvmEngine.parseBulkPrivateKeys(raw, group, state.wallets.length + 1);
+      const existing = new Set(state.wallets.map(w => w.address.toLowerCase()));
+      const unique = imported.filter(w => !existing.has(w.address.toLowerCase()));
+
+      if (unique.length) {
+        state.wallets.push(...unique);
+        unique.forEach(w => state.selectedIds.add(w.id));
+        await persistVault();
+        $('import-pks').value = '';
+        renderAll();
+      }
+      addLog(`批量私钥导入完成：新增 ${unique.length} 个，重复跳过 ${imported.length - unique.length} 个，格式错误 ${errors.length} 行`, errors.length ? 'warn' : 'success');
+      toast(`导入 ${unique.length} 个钱包${errors.length ? `（${errors.length} 行格式错误）` : ''}`, unique.length ? 'success' : 'error');
+    };
+
+    // ==================== BATCH SWAP (BUY / SELL) ====================
+    state.lastSwapTokenMeta = null;
+    state.lastSwapFailedWallets = [];
+
+    function updateSwapSummary() {
+      const el = $('swap-summary-text');
+      const sel = getSelectedWallets();
+      const count = sel.length;
+      const chain = getActiveChain();
+      const sym = $('swap-route-mode')?.value === 'v2_usdt' ? 'USDT' : chain.symbol;
+      const mode = $('swap-amount-mode')?.value || 'fixed';
+      const isLive = !$('swap-dryrun')?.checked;
+
+      if (el) {
+        if (mode === 'random') {
+          const lo = (Number($('swap-min-amount')?.value) || 0) * count;
+          const hi = (Number($('swap-max-amount')?.value) || 0) * count;
+          el.textContent = `预计：${count} 个钱包 · 共花费 ${lo.toFixed(4)} ~ ${hi.toFixed(4)} ${sym} (+Gas)`;
+        } else {
+          const total = (Number($('swap-fixed-amount')?.value) || 0) * count;
+          el.textContent = `预计：${count} 个钱包 · 共花费 ${total.toFixed(4)} ${sym} (+Gas)`;
+        }
+      }
+      if ($('btn-run-swap')) {
+        $('btn-run-swap').textContent = isLive
+          ? `🟢 实盘买入 (${count} 个钱包)`
+          : `🟡 模拟买入报价 (${count} 个钱包)`;
+      }
+      if ($('swap-params-digest')) {
+        const rMap = { auto: '自动路由', v2_bnb: 'V2-BNB', v2_bnb_usdt: 'V2-USDT中转', v2_usdt: 'V2-USDT', v3_bnb: 'V3池' };
+        const rTxt = rMap[$('swap-route-mode')?.value] || '自动路由';
+        const slip = $('swap-slippage')?.value || '5';
+        const gas = $('swap-gas-gwei')?.value ? `${$('swap-gas-gwei').value} Gwei` : 'Gas 自动';
+        const conc = $('swap-concurrency')?.value || '1';
+        $('swap-params-digest').textContent = `${rTxt} · 滑点 ${slip}% · ${gas} · ${conc}并发`;
+      }
+    }
+    window.updateSwapSummary = updateSwapSummary;
+
+    // Prominent Dry-Run vs Live Mainnet switcher
+    function setSwapLiveMode(isLive) {
+      $('swap-dryrun').checked = !isLive;
+      if (isLive) {
+        $('swap-mode-badge').className = 'tag tag-danger';
+        $('swap-mode-badge').textContent = '🔴 当前：BSC 主网实盘模式（真实上链扣款）';
+        $('swap-mode-banner').style.borderColor = 'rgba(239,68,68,0.55)';
+        $('btn-mode-live').className = 'btn btn-danger btn-sm';
+        $('btn-mode-dryrun').className = 'btn btn-sm';
+      } else {
+        $('swap-mode-badge').className = 'tag tag-warning';
+        $('swap-mode-badge').textContent = '🟡 当前：模拟报价模式（不扣真实资金）';
+        $('swap-mode-banner').style.borderColor = 'rgba(245,158,11,0.4)';
+        $('btn-mode-dryrun').className = 'btn btn-warning btn-sm';
+        $('btn-mode-live').className = 'btn btn-sm';
+      }
+      updateSwapSummary();
+    }
+    $('btn-mode-dryrun').onclick = () => setSwapLiveMode(false);
+    $('btn-mode-live').onclick = () => {
+      setSwapLiveMode(true);
+      toast('已切换为 BSC 主网实盘模式，请谨慎操作！', 'info');
+    };
+
+    // Visual wallet #1..#N chip selector & range expression parser (shared by Swap & Copy-Trade)
+    function renderSwapWalletChips() {
+      const renderChipsInto = (box) => {
+        if (!box) return;
+        if (!state.wallets.length) {
+          box.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">暂无钱包</span>';
+          return;
+        }
+        box.innerHTML = state.wallets.map((w, i) => {
+          const active = state.selectedIds.has(w.id);
+          return `<button class="btn btn-xs mono swap-chip-btn ${active ? 'btn-primary' : ''}" data-id="${esc(w.id)}" title="#${i + 1} ${esc(w.label)} (${esc(w.address)})">#${i + 1}</button>`;
+        }).join('');
+      };
+      renderChipsInto($('swap-wallet-chips'));
+      renderChipsInto($('copy-wallet-chips'));
+    }
+    window.renderSwapWalletChips = renderSwapWalletChips;
+
+    const handleChipClick = (e) => {
+      const btn = e.target.closest('.swap-chip-btn');
+      if (!btn) return;
+      const id = btn.dataset.id;
+      state.selectedIds.has(id) ? state.selectedIds.delete(id) : state.selectedIds.add(id);
+      renderWalletTable();
+      renderStats();
+    };
+    $('swap-wallet-chips').onclick = handleChipClick;
+    if ($('copy-wallet-chips')) $('copy-wallet-chips').onclick = handleChipClick;
+
+    function pickFirstNWallets(n) {
+      state.selectedIds.clear();
+      const limit = n === 'ALL' ? state.wallets.length : Math.min(state.wallets.length, Math.max(1, parseInt(n, 10) || 1));
+      for (let i = 0; i < limit; i++) state.selectedIds.add(state.wallets[i].id);
+      renderWalletTable();
+      renderStats();
+      toast(`已选中 ${state.selectedIds.size} 个钱包`, 'info');
+    }
+
+    function applyWalletRangeExpr(inputId = 'swap-wallet-range') {
+      const expr = ($(inputId)?.value || '').trim();
+      if (!expr) return toast('请输入钱包编号，例如 1,3,5-10', 'error');
+      const tokens = expr.split(/[,，\s]+/).filter(Boolean);
+      const indices = new Set();
+      tokens.forEach(tok => {
+        if (tok.includes('-')) {
+          const [a, b] = tok.split('-').map(x => parseInt(x, 10));
+          if (!isNaN(a) && !isNaN(b)) {
+            const lo = Math.max(1, Math.min(a, b));
+            const hi = Math.min(state.wallets.length, Math.max(a, b));
+            for (let k = lo; k <= hi; k++) indices.add(k);
+          }
+        } else {
+          const num = parseInt(tok, 10);
+          if (!isNaN(num) && num >= 1 && num <= state.wallets.length) indices.add(num);
+        }
+      });
+      if (!indices.size) return toast(`未匹配到有效钱包编号（当前共 ${state.wallets.length} 个钱包）`, 'error');
+      state.selectedIds.clear();
+      indices.forEach(num => state.selectedIds.add(state.wallets[num - 1].id));
+      renderWalletTable();
+      renderStats();
+      toast(`已精准选中 ${indices.size} 个指定编号钱包`, 'success');
+    }
+
+    document.querySelectorAll('.swap-wallet-pick, .copy-wallet-pick').forEach(btn => {
+      btn.onclick = () => pickFirstNWallets(btn.dataset.n);
+    });
+    const clearPick = () => {
+      state.selectedIds.clear();
+      renderWalletTable();
+      renderStats();
+    };
+    $('btn-swap-clear-pick').onclick = clearPick;
+    if ($('btn-copy-clear-pick')) $('btn-copy-clear-pick').onclick = clearPick;
+    $('btn-swap-apply-range').onclick = () => applyWalletRangeExpr('swap-wallet-range');
+    $('swap-wallet-range').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyWalletRangeExpr('swap-wallet-range'); });
+    if ($('btn-copy-apply-range')) $('btn-copy-apply-range').onclick = () => applyWalletRangeExpr('copy-wallet-range');
+    if ($('copy-wallet-range')) $('copy-wallet-range').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyWalletRangeExpr('copy-wallet-range'); });
+
+    // Quick amount / slippage / gas presets
+    document.querySelectorAll('.swap-amt-preset').forEach(btn => {
+      btn.onclick = () => {
+        $('swap-amount-mode').value = 'fixed';
+        $('swap-fixed-wrap').classList.remove('hidden');
+        $('swap-random-wrap').classList.add('hidden');
+        $('swap-fixed-amount').value = btn.dataset.val;
+        updateSwapSummary();
+      };
+    });
+    document.querySelectorAll('.swap-slip-preset').forEach(btn => {
+      btn.onclick = () => { $('swap-slippage').value = btn.dataset.val; updateSwapSummary(); };
+    });
+    document.querySelectorAll('.swap-gas-preset').forEach(btn => {
+      btn.onclick = () => { $('swap-gas-gwei').value = btn.dataset.val; updateSwapSummary(); };
+    });
+
+    $('swap-amount-mode').onchange = (e) => {
+      const isRand = e.target.value === 'random';
+      $('swap-fixed-wrap').classList.toggle('hidden', isRand);
+      $('swap-random-wrap').classList.toggle('hidden', !isRand);
+      updateSwapSummary();
+    };
+    ['swap-fixed-amount', 'swap-min-amount', 'swap-max-amount', 'swap-slippage', 'swap-gas-gwei', 'swap-concurrency'].forEach(id => {
+      const el = $(id);
+      if (el) el.addEventListener('input', updateSwapSummary);
+      if (el) el.addEventListener('change', updateSwapSummary);
+    });
+
+    $('swap-route-mode').onchange = (e) => {
+      const chain = getActiveChain();
+      $('swap-native-sym').textContent = e.target.value === 'v2_usdt' ? 'USDT' : chain.symbol;
+      updateSwapSummary();
+    };
+
+    async function runPoolDetection() {
+      const addr = $('swap-token-address').value.trim();
+      if (!addr || !addr.startsWith('0x') || addr.length !== 42) return;
+      const chain = getActiveChain();
+      $('swap-token-info').textContent = '正在并发探测 V2 / V2-USDT / V3 流动池与报价...';
+      try {
+        const res = await EvmEngine.detectBestSwapRoute({
+          rpcUrl: chain.rpcUrl,
+          chain,
+          routerAddress: $('swap-router-address').value.trim(),
+          tokenAddress: addr,
+          sampleNative: $('swap-fixed-amount').value.trim() || '0.01'
+        });
+        state.lastSwapTokenMeta = res.token;
+        if (res.pools.length) {
+          const summary = res.pools.map(p => `${p.label}: ~${p.outFormatted} ${res.token.symbol}`).join(' | ');
+          $('swap-token-info').textContent = `✅ ${res.token.symbol} (${res.token.decimals}位) · 最优: ${res.best.label} · 全部可用池: ${summary}`;
+          addLog(`池子检测成功 [${res.token.symbol}]: 最优路径 ${res.best.label} (${res.sampleNative} ${chain.symbol} -> ~${res.best.outFormatted} ${res.token.symbol})`, 'success');
+        } else {
+          $('swap-token-info').textContent = `⚠️ 已识别代币 ${res.token.symbol}，但未检测到 V2/V3 的 ${chain.symbol} 流动池（可尝试切换「直接用 USDT 买卖」）`;
+          addLog(`未检测到 ${res.token.symbol} 的 V2/V3 ${chain.symbol} 流动池`, 'warn');
+        }
+      } catch (err) {
+        $('swap-token-info').textContent = `❌ 检测失败: ${err.message}`;
+      }
+    }
+
+    $('btn-swap-check-token').onclick = () => {
+      const addr = $('swap-token-address').value.trim();
+      if (!addr) return toast('请先粘贴代币合约地址 (CA)', 'error');
+      runPoolDetection();
+    };
+    $('swap-token-address').addEventListener('change', runPoolDetection);
+
+    $('btn-swap-pin-token').onclick = async () => {
+      const addr = $('swap-token-address').value.trim();
+      if (!addr) return toast('请先粘贴代币合约地址 (CA)', 'error');
+      try {
+        const meta = state.lastSwapTokenMeta && state.lastSwapTokenMeta.address.toLowerCase() === addr.toLowerCase()
+          ? state.lastSwapTokenMeta
+          : await EvmEngine.fetchTokenMeta(getActiveChain().rpcUrl, addr);
+        if (!state.tokensByChain[state.activeChainId]) state.tokensByChain[state.activeChainId] = [];
+        const exists = state.tokensByChain[state.activeChainId].some(t => t.address.toLowerCase() === meta.address.toLowerCase());
+        if (!exists) {
+          state.tokensByChain[state.activeChainId].push({ address: meta.address, symbol: meta.symbol, decimals: meta.decimals });
+          ChainRegistry.saveTokens(state.tokensByChain);
+        }
+        state.activeTokenAddress = meta.address;
+        renderAll();
+        toast(`已将 ${meta.symbol} 加入代币列表并设为当前监控代币`, 'success');
+      } catch (err) {
+        toast(`添加失败: ${err.message}`, 'error');
+      }
+    };
+
+    $('btn-swap-check-holdings').onclick = async () => {
+      const wallets = getSelectedWallets();
+      const addr = $('swap-token-address').value.trim();
+      if (!wallets.length) return toast('请先选择钱包', 'error');
+      if (!addr) return toast('请先粘贴代币合约地址 (CA)', 'error');
+      const chain = getActiveChain();
+      try {
+        const meta = state.lastSwapTokenMeta && state.lastSwapTokenMeta.address.toLowerCase() === addr.toLowerCase()
+          ? state.lastSwapTokenMeta
+          : await EvmEngine.fetchTokenMeta(chain.rpcUrl, addr);
+        state.lastSwapTokenMeta = meta;
+        toast(`正在查询 ${wallets.length} 个钱包的 ${meta.symbol} 持仓...`, 'info');
+        const results = await EvmEngine.fetchBalances({ wallets, rpcUrl: chain.rpcUrl, token: meta, concurrency: 6 });
+        $('swap-result-body').innerHTML = results.map((r, i) => `
+          <tr>
+            <td class="mono">${i + 1}</td>
+            <td>${esc(wallets[i].label)}</td>
+            <td class="mono">${shortAddr(wallets[i].address)}</td>
+            <td class="mono">${esc(r.tokenFormatted || '0')} ${esc(meta.symbol)}</td>
+            <td><span class="tag tag-accent">持仓快照</span></td>
+            <td class="mono">${esc(r.nativeFormatted)} ${esc(chain.symbol)} (Gas余额)</td>
+          </tr>
+        `).join('');
+        addLog(`已刷新 ${wallets.length} 个钱包的 ${meta.symbol} 持仓`, 'success');
+      } catch (err) {
+        toast(`查询失败: ${err.message}`, 'error');
+      }
+    };
+
+    async function launchBatchSwap({ walletsOverride = null, sideOverride = null, sellPctOverride = null } = {}) {
+      const wallets = walletsOverride || getSelectedWallets();
+      if (!wallets.length) return toast('请先选择要交易的钱包', 'error');
+      const tokenAddr = $('swap-token-address').value.trim();
+      const routerAddr = $('swap-router-address').value.trim();
+      if (!tokenAddr) return toast('请填写目标代币合约地址 (CA)', 'error');
+
+      const chain = getActiveChain();
+      if (!chain.wrappedNative) return toast('当前链未配置 WBNB/WETH 包装原生币地址', 'error');
+
+      const side = sideOverride || state.swapSide;
+      const sellPct = sellPctOverride !== null ? sellPctOverride : (Number($('swap-sell-pct').value) || 100);
+      const dryRun = $('swap-dryrun').checked;
+      const sideLabel = side === 'buy' ? '买入' : `卖出 ${sellPct}%`;
+      if (!dryRun && !confirm(`即将使用 ${wallets.length} 个钱包在 ${chain.name} 上真实${sideLabel}代币 ${tokenAddr}！确认继续？`)) return;
+
+      $('swap-result-body').innerHTML = wallets.map((w, i) => `
+        <tr>
+          <td class="mono">${i + 1}</td>
+          <td>${esc(w.label)}</td>
+          <td class="mono">${shortAddr(w.address)}</td>
+          <td class="mono" id="sw-amt-${i}">-</td>
+          <td id="sw-st-${i}"><span class="tag">等待中</span></td>
+          <td class="mono" id="sw-msg-${i}">-</td>
+        </tr>
+      `).join('');
+
+      const ac = new AbortController();
+      state.activeAbortController = ac;
+      state.lastSwapFailedWallets = [];
+      let doneCount = 0;
+
+      $('btn-run-swap').disabled = true;
+      $('btn-quick-sell-25').disabled = true;
+      $('btn-quick-sell-50').disabled = true;
+      $('btn-quick-sell-75').disabled = true;
+      $('btn-quick-sell-100').disabled = true;
+      $('btn-retry-swap-failed').classList.add('hidden');
+      $('btn-abort-swap').classList.remove('hidden');
+      $('swap-progress').style.width = '0%';
+      addLog(`开始批量${sideLabel} (${dryRun ? 'Dry-Run 模拟报价' : '链上真实交易'}) · ${wallets.length} 个钱包 · 并发 ${$('swap-concurrency').value}`, dryRun ? 'info' : 'warn');
+
+      try {
+        await EvmEngine.executeBatchSwap({
+          wallets,
+          rpcUrl: chain.rpcUrl,
+          chain,
+          routerAddress: routerAddr || chain.dexRouter,
+          wrappedNativeAddress: chain.wrappedNative,
+          tokenAddress: tokenAddr,
+          routeMode: $('swap-route-mode').value,
+          side,
+          amountMode: $('swap-amount-mode').value,
+          fixedAmount: $('swap-fixed-amount').value.trim(),
+          minAmount: $('swap-min-amount').value.trim(),
+          maxAmount: $('swap-max-amount').value.trim(),
+          sellPercent: sellPct,
+          slippagePct: Number($('swap-slippage').value) || 5,
+          gasPriceGwei: $('swap-gas-gwei').value.trim(),
+          concurrency: Number($('swap-concurrency').value) || 1,
+          delayMinSec: Number($('swap-delay-min').value) || 0,
+          delayMaxSec: Number($('swap-delay-max').value) || 0,
+          dryRun,
+          signal: ac.signal,
+          onStep: (step) => {
+            if (step.amount) $(`sw-amt-${step.index}`).textContent = step.amount;
+            $(`sw-st-${step.index}`).innerHTML = renderStatusBadge(step.status);
+            const cell = $(`sw-msg-${step.index}`);
+            if (step.txHash && chain.explorer) {
+              cell.innerHTML = `<a class="explorer-link" href="${esc(chain.explorer)}/tx/${esc(step.txHash)}" target="_blank" rel="noopener">${shortAddr(step.txHash)} ↗</a>`;
+            } else {
+              cell.textContent = step.message || '';
+            }
+            if (step.status !== 'sending') {
+              doneCount++;
+              const pct = Math.round((doneCount / wallets.length) * 100);
+              $('swap-progress').style.width = `${Math.min(100, pct)}%`;
+              if (step.status === 'failed') state.lastSwapFailedWallets.push(step.wallet);
+              addLog(`[Swap #${step.index + 1} ${step.wallet.label}] ${step.message}`, step.status === 'failed' ? 'error' : 'success');
+            }
+          }
+        });
+        if (state.lastSwapFailedWallets.length) {
+          $('swap-failed-count').textContent = state.lastSwapFailedWallets.length;
+          $('btn-retry-swap-failed').classList.remove('hidden');
+        }
+        toast(`批量${sideLabel}流程结束（失败 ${state.lastSwapFailedWallets.length}）`, state.lastSwapFailedWallets.length ? 'info' : 'success');
+      } catch (err) {
+        addLog(`批量${sideLabel}异常: ${err.message}`, 'error');
+        toast(err.message, 'error');
+      } finally {
+        $('btn-run-swap').disabled = false;
+        $('btn-quick-sell-25').disabled = false;
+        $('btn-quick-sell-50').disabled = false;
+        $('btn-quick-sell-75').disabled = false;
+        $('btn-quick-sell-100').disabled = false;
+        $('btn-abort-swap').classList.add('hidden');
+        state.activeAbortController = null;
+      }
+    }
+
+    $('btn-run-swap').onclick = () => launchBatchSwap({ sideOverride: 'buy' });
+    $('btn-quick-sell-25').onclick = () => launchBatchSwap({ sideOverride: 'sell', sellPctOverride: 25 });
+    $('btn-quick-sell-50').onclick = () => launchBatchSwap({ sideOverride: 'sell', sellPctOverride: 50 });
+    $('btn-quick-sell-75').onclick = () => launchBatchSwap({ sideOverride: 'sell', sellPctOverride: 75 });
+    $('btn-quick-sell-100').onclick = () => launchBatchSwap({ sideOverride: 'sell', sellPctOverride: 100 });
+    $('btn-retry-swap-failed').onclick = () => {
+      if (!state.lastSwapFailedWallets.length) return;
+      launchBatchSwap({ walletsOverride: [...state.lastSwapFailedWallets] });
+    };
+    $('btn-abort-swap').onclick = () => state.activeAbortController && state.activeAbortController.abort();
+
+    // ==================== COPY TRADING (SMART MONEY MONITOR) ====================
+    const copyState = {
+      running: false,
+      timer: null,
+      lastBlock: 0,
+      boughtTokens: new Set(),
+      signals: []
+    };
+
+    function setCopyLiveMode(isLive) {
+      $('copy-dryrun').checked = !isLive;
+      if (isLive) {
+        $('copy-mode-badge').className = 'tag tag-danger';
+        $('copy-mode-badge').textContent = '🔴 实盘自动跟单模式（捕获信号即自动上链买卖）';
+        $('copy-mode-banner').style.borderColor = 'rgba(239,68,68,0.55)';
+        $('btn-copy-mode-live').className = 'btn btn-danger btn-sm';
+        $('btn-copy-mode-dry').className = 'btn btn-sm';
+      } else {
+        $('copy-mode-badge').className = 'tag tag-warning';
+        $('copy-mode-badge').textContent = '🟡 模拟跟单模式（仅捕捉信号+模拟报价，不扣钱）';
+        $('copy-mode-banner').style.borderColor = 'rgba(245,158,11,0.4)';
+        $('btn-copy-mode-dry').className = 'btn btn-warning btn-sm';
+        $('btn-copy-mode-live').className = 'btn btn-sm';
+      }
+    }
+    $('btn-copy-mode-dry').onclick = () => setCopyLiveMode(false);
+    $('btn-copy-mode-live').onclick = () => {
+      setCopyLiveMode(true);
+      toast('已切换为实盘自动跟单模式！', 'info');
+    };
+
+    function parseWatchedTargets() {
+      const lines = ($('copy-target-list').value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const map = {};
+      const addrs = [];
+      lines.forEach(line => {
+        const [rawAddr, label] = line.split(/[,，\s]+/);
+        try {
+          const addr = ethers.getAddress(rawAddr.trim());
+          addrs.push(addr);
+          map[addr.toLowerCase()] = label || shortAddr(addr);
+        } catch {
+          // ignore invalid line
+        }
+      });
+      return { addrs, labelMap: map };
+    }
+
+    function renderCopySignals() {
+      $('copy-signal-count').textContent = `${copyState.signals.length} 条信号`;
+      const tbody = $('copy-signal-body');
+      if (!copyState.signals.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">暂无捕获信号，正在监听最新区块...</td></tr>';
+        return;
+      }
+      const chain = getActiveChain();
+      tbody.innerHTML = copyState.signals.slice(0, 50).map((s, idx) => `
+        <tr>
+          <td class="mono" style="color:var(--text-muted);">${esc(s.time)}</td>
+          <td>
+            <strong>${esc(s.targetLabel)}</strong>
+            <div class="mono" style="font-size:11px;color:var(--text-muted);">${shortAddr(s.targetAddress)}</div>
+          </td>
+          <td>${s.side === 'buy' ? '<span class="tag tag-success">🟢 买入</span>' : '<span class="tag tag-danger">🔴 卖出</span>'}</td>
+          <td class="mono">
+            <strong>${esc(s.tokenSymbol)}</strong> (${esc(s.amountFormatted)})
+            <div style="font-size:11px;color:var(--text-muted);">${shortAddr(s.tokenAddress)} ${chain.explorer ? `<a class="explorer-link" href="${esc(chain.explorer)}/tx/${esc(s.txHash)}" target="_blank">Tx↗</a>` : ''}</div>
+          </td>
+          <td>${esc(s.copyStatus)}</td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button class="btn btn-xs btn-success btn-manual-copy-buy" data-ca="${esc(s.tokenAddress)}">⚡ 跟买</button>
+            <button class="btn btn-xs btn-danger btn-manual-copy-sell" data-ca="${esc(s.tokenAddress)}">全卖</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    $('copy-signal-body').onclick = (e) => {
+      const buyBtn = e.target.closest('.btn-manual-copy-buy');
+      const sellBtn = e.target.closest('.btn-manual-copy-sell');
+      const ca = (buyBtn || sellBtn)?.dataset.ca;
+      if (!ca) return;
+      $('swap-token-address').value = ca;
+      document.querySelector('.nav-item[data-tab="swap"]').click();
+      runPoolDetection();
+      toast(`已填入代币 ${shortAddr(ca)} 到买卖面板`, 'info');
+    };
+
+    async function handleCopySignal(sig, labelMap) {
+      const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      const record = {
+        ...sig,
+        time,
+        targetLabel: labelMap[sig.targetAddress.toLowerCase()] || shortAddr(sig.targetAddress),
+        copyStatus: '处理中...'
+      };
+      copyState.signals.unshift(record);
+      renderCopySignals();
+
+      const wallets = getSelectedWallets();
+      const enableBuy = $('copy-enable-buy').checked;
+      const enableSell = $('copy-enable-sell').checked;
+      const onceOnly = $('copy-once-per-token').checked;
+      const dryRun = $('copy-dryrun').checked;
+      const chain = getActiveChain();
+
+      if (!wallets.length) {
+        record.copyStatus = '未勾选跟单钱包，已跳过';
+        renderCopySignals();
+        return;
+      }
+      if (sig.side === 'buy' && !enableBuy) {
+        record.copyStatus = '未开启跟买，仅记录';
+        renderCopySignals();
+        return;
+      }
+      if (sig.side === 'sell' && !enableSell) {
+        record.copyStatus = '未开启跟卖，仅记录';
+        renderCopySignals();
+        return;
+      }
+      if (sig.side === 'buy' && onceOnly && copyState.boughtTokens.has(sig.tokenAddress.toLowerCase())) {
+        record.copyStatus = '已跟买过该币，防重复跳过';
+        renderCopySignals();
+        return;
+      }
+
+      if (sig.side === 'buy') copyState.boughtTokens.add(sig.tokenAddress.toLowerCase());
+      addLog(`[跟单信号] ${record.targetLabel} ${sig.side === 'buy' ? '买入' : '卖出'} ${sig.tokenSymbol} (${shortAddr(sig.tokenAddress)}) -> 触发 ${wallets.length} 个钱包${dryRun ? '模拟' : '实盘'}跟单`, 'warn');
+
+      let okCnt = 0, failCnt = 0;
+      try {
+        await EvmEngine.executeBatchSwap({
+          wallets,
+          rpcUrl: chain.rpcUrl,
+          chain,
+          routerAddress: chain.dexRouter,
+          wrappedNativeAddress: chain.wrappedNative,
+          tokenAddress: sig.tokenAddress,
+          routeMode: 'auto',
+          side: sig.side,
+          amountMode: 'fixed',
+          fixedAmount: $('copy-buy-amount').value.trim() || '0.01',
+          sellPercent: Number($('copy-sell-pct').value) || 100,
+          slippagePct: Number($('copy-slippage').value) || 10,
+          gasPriceGwei: $('copy-gas-gwei').value.trim(),
+          concurrency: Math.min(5, wallets.length),
+          delayMinSec: 0,
+          delayMaxSec: 0,
+          dryRun,
+          onStep: (step) => {
+            if (step.status === 'confirmed' || step.status === 'simulated') okCnt++;
+            if (step.status === 'failed') failCnt++;
+          }
+        });
+        record.copyStatus = dryRun
+          ? `🟡 模拟跟单完成 (成功 ${okCnt} / 失败 ${failCnt})`
+          : `✅ 实盘跟单已广播 (成功 ${okCnt} / 失败 ${failCnt})`;
+      } catch (err) {
+        record.copyStatus = `❌ 失败: ${err.message}`;
+        addLog(`[跟单失败] ${sig.tokenSymbol}: ${err.message}`, 'error');
+      }
+      renderCopySignals();
+    }
+
+    async function pollCopyTradeLoop() {
+      if (!copyState.running) return;
+      const chain = getActiveChain();
+      const { addrs, labelMap } = parseWatchedTargets();
+      try {
+        const provider = new ethers.JsonRpcProvider(chain.rpcUrl);
+        const latest = await provider.getBlockNumber();
+        if (!copyState.lastBlock) {
+          copyState.lastBlock = latest;
+          $('copy-last-block').textContent = `#${latest}`;
+        } else if (latest > copyState.lastBlock) {
+          const fromBlock = Math.max(copyState.lastBlock + 1, latest - 8);
+          copyState.lastBlock = latest;
+          $('copy-last-block').textContent = `#${latest}`;
+          const sigs = await EvmEngine.scanCopyTradeBlocks({
+            rpcUrl: chain.rpcUrl,
+            watchedAddresses: addrs,
+            fromBlock,
+            toBlock: latest
+          });
+          for (const sig of sigs) {
+            handleCopySignal(sig, labelMap);
+          }
+        }
+      } catch (err) {
+        addLog(`[跟单轮询] RPC 波动: ${err.message}`, 'warn');
+      }
+
+      if (copyState.running) {
+        const sec = Math.max(1, Number($('copy-poll-sec').value) || 3);
+        copyState.timer = setTimeout(pollCopyTradeLoop, sec * 1000);
+      }
+    }
+
+    $('btn-start-copy').onclick = () => {
+      const { addrs } = parseWatchedTargets();
+      if (!addrs.length) return toast('请至少填入 1 个有效的 0x 聪明钱地址', 'error');
+      copyState.running = true;
+      copyState.lastBlock = 0;
+      $('btn-start-copy').classList.add('hidden');
+      $('btn-stop-copy').classList.remove('hidden');
+      $('nav-copy-badge').textContent = '运行中';
+      $('nav-copy-badge').style.color = 'var(--success)';
+      addLog(`启动实时跟单监控：共监听 ${addrs.length} 个聪明钱地址`, 'success');
+      toast(`已启动跟单监控 (${addrs.length} 个地址)`, 'success');
+      pollCopyTradeLoop();
+    };
+
+    $('btn-stop-copy').onclick = () => {
+      copyState.running = false;
+      if (copyState.timer) clearTimeout(copyState.timer);
+      $('btn-start-copy').classList.remove('hidden');
+      $('btn-stop-copy').classList.add('hidden');
+      $('nav-copy-badge').textContent = '停止';
+      $('nav-copy-badge').style.color = '';
+      addLog('已停止实时跟单监控', 'info');
+      toast('已停止跟单监控', 'info');
+    };
+
+    $('btn-clear-copy-signals').onclick = () => {
+      copyState.signals = [];
+      copyState.boughtTokens.clear();
+      renderCopySignals();
+    };
+
+    // ==================== BATCH DISPERSE ====================
+    $('disperse-amount-mode').onchange = (e) => {
+      const isRand = e.target.value === 'random';
+      $('disperse-fixed-wrap').classList.toggle('hidden', isRand);
+      $('disperse-random-wrap').classList.toggle('hidden', !isRand);
+    };
+
+    $('btn-run-disperse').onclick = async () => {
+      const targets = getSelectedWallets();
+      if (!targets.length) return toast('请先在「钱包总览」勾选目标钱包', 'error');
+
+      let sourcePk = $('disperse-source-pk').value.trim();
+      if (!sourcePk) {
+        const srcWallet = state.wallets.find(w => w.id === $('disperse-source-select').value);
+        if (!srcWallet) return toast('请选择或输入资金源钱包', 'error');
+        sourcePk = srcWallet.privateKey;
+      }
+      const dryRun = $('disperse-dryrun').checked;
+      if (!dryRun && !confirm(`即将真实上链向 ${targets.length} 个地址批量转账！确认继续？`)) return;
+
+      const chain = getActiveChain();
+      const tokenAddr = $('disperse-asset').value;
+      const token = tokenAddr ? getActiveTokens().find(t => t.address === tokenAddr) : null;
+
+      const tbody = $('disperse-result-body');
+      tbody.innerHTML = targets.map((w, i) => `
+        <tr id="disp-row-${i}">
+          <td class="mono">${i + 1}</td>
+          <td>${esc(w.label)}</td>
+          <td class="mono">${shortAddr(w.address)}</td>
+          <td class="mono" id="disp-amt-${i}">-</td>
+          <td id="disp-st-${i}"><span class="tag">等待中</span></td>
+          <td class="mono" id="disp-msg-${i}">-</td>
+        </tr>
+      `).join('');
+
+      const ac = new AbortController();
+      state.activeAbortController = ac;
+      $('btn-run-disperse').disabled = true;
+      $('btn-abort-disperse').classList.remove('hidden');
+      $('disperse-progress').style.width = '0%';
+      addLog(`开始批量分发 (${dryRun ? 'Dry-Run 模拟' : '真实上链'}) -> ${targets.length} 个地址`, dryRun ? 'info' : 'warn');
+
+      try {
+        await EvmEngine.executeDisperse({
+          sourcePrivateKey: sourcePk,
+          targets,
+          rpcUrl: chain.rpcUrl,
+          token,
+          amountMode: $('disperse-amount-mode').value,
+          fixedAmount: $('disperse-fixed-amount').value.trim(),
+          minAmount: $('disperse-min-amount').value.trim(),
+          maxAmount: $('disperse-max-amount').value.trim(),
+          decimalsPrecision: parseInt($('disperse-precision').value, 10) || 5,
+          delayMinSec: Number($('disperse-delay-min').value) || 0,
+          delayMaxSec: Number($('disperse-delay-max').value) || 0,
+          dryRun,
+          signal: ac.signal,
+          onStep: (step) => {
+            if (step.amount) $(`disp-amt-${step.index}`).textContent = step.amount;
+            $(`disp-st-${step.index}`).innerHTML = renderStatusBadge(step.status);
+            const msgCell = $(`disp-msg-${step.index}`);
+            if (step.txHash && chain.explorer) {
+              msgCell.innerHTML = `<a class="explorer-link" href="${esc(chain.explorer)}/tx/${esc(step.txHash)}" target="_blank" rel="noopener">${shortAddr(step.txHash)} ↗</a>`;
+            } else {
+              msgCell.textContent = step.message || '';
+            }
+            if (step.status !== 'sending') {
+              const pct = Math.round(((step.index + 1) / targets.length) * 100);
+              $('disperse-progress').style.width = `${pct}%`;
+              addLog(`[分发 #${step.index + 1} ${step.wallet.label}] ${step.message}${step.txHash ? ' ' + step.txHash : ''}`, step.status === 'failed' ? 'error' : 'success');
+            }
+          }
+        });
+        toast('批量分发流程结束', 'success');
+      } catch (err) {
+        addLog(`批量分发异常: ${err.message}`, 'error');
+        toast(err.message, 'error');
+      } finally {
+        $('btn-run-disperse').disabled = false;
+        $('btn-abort-disperse').classList.add('hidden');
+        state.activeAbortController = null;
+      }
+    };
+
+    $('btn-abort-disperse').onclick = () => state.activeAbortController && state.activeAbortController.abort();
+
+    // ==================== BATCH COLLECT ====================
+    $('collect-dest-select').onchange = (e) => {
+      const w = state.wallets.find(x => x.id === e.target.value);
+      if (w) $('collect-dest-address').value = w.address;
+    };
+
+    $('btn-run-collect').onclick = async () => {
+      const sources = getSelectedWallets();
+      if (!sources.length) return toast('请先在「钱包总览」勾选源钱包', 'error');
+      const destAddr = $('collect-dest-address').value.trim();
+      if (!destAddr) return toast('请输入目标归集地址', 'error');
+
+      const dryRun = $('collect-dryrun').checked;
+      if (!dryRun && !confirm(`即将真实上链从 ${sources.length} 个钱包归集资产到 ${destAddr}！确认继续？`)) return;
+
+      const chain = getActiveChain();
+      const tokenAddr = $('collect-asset').value;
+      const token = tokenAddr ? getActiveTokens().find(t => t.address === tokenAddr) : null;
+
+      const tbody = $('collect-result-body');
+      tbody.innerHTML = sources.map((w, i) => `
+        <tr>
+          <td class="mono">${i + 1}</td>
+          <td>${esc(w.label)}</td>
+          <td class="mono">${shortAddr(w.address)}</td>
+          <td class="mono" id="col-amt-${i}">-</td>
+          <td id="col-st-${i}"><span class="tag">等待中</span></td>
+          <td class="mono" id="col-msg-${i}">-</td>
+        </tr>
+      `).join('');
+
+      const ac = new AbortController();
+      state.activeAbortController = ac;
+      $('btn-run-collect').disabled = true;
+      $('btn-abort-collect').classList.remove('hidden');
+      $('collect-progress').style.width = '0%';
+      addLog(`开始批量归集 (${dryRun ? 'Dry-Run 模拟' : '真实上链'}): ${sources.length} 个钱包 -> ${shortAddr(destAddr)}`, dryRun ? 'info' : 'warn');
+
+      try {
+        await EvmEngine.executeCollect({
+          sources,
+          destinationAddress: destAddr,
+          rpcUrl: chain.rpcUrl,
+          token,
+          reserveNative: $('collect-reserve').value.trim(),
+          delayMinSec: Number($('collect-delay-min').value) || 0,
+          delayMaxSec: Number($('collect-delay-max').value) || 0,
+          dryRun,
+          signal: ac.signal,
+          onStep: (step) => {
+            if (step.amount) $(`col-amt-${step.index}`).textContent = step.amount;
+            $(`col-st-${step.index}`).innerHTML = renderStatusBadge(step.status);
+            const msgCell = $(`col-msg-${step.index}`);
+            if (step.txHash && chain.explorer) {
+              msgCell.innerHTML = `<a class="explorer-link" href="${esc(chain.explorer)}/tx/${esc(step.txHash)}" target="_blank" rel="noopener">${shortAddr(step.txHash)} ↗</a>`;
+            } else {
+              msgCell.textContent = step.message || '';
+            }
+            if (step.status !== 'sending') {
+              const pct = Math.round(((step.index + 1) / sources.length) * 100);
+              $('collect-progress').style.width = `${pct}%`;
+              addLog(`[归集 #${step.index + 1} ${step.wallet.label}] ${step.message}`, step.status === 'failed' ? 'error' : 'info');
+            }
+          }
+        });
+        toast('批量归集流程结束', 'success');
+      } catch (err) {
+        addLog(`批量归集异常: ${err.message}`, 'error');
+        toast(err.message, 'error');
+      } finally {
+        $('btn-run-collect').disabled = false;
+        $('btn-abort-collect').classList.add('hidden');
+        state.activeAbortController = null;
+      }
+    };
+
+    $('btn-abort-collect').onclick = () => state.activeAbortController && state.activeAbortController.abort();
+
+    // ==================== BATCH CONTRACT & SIGN ====================
+    $('contract-mode').onchange = (e) => {
+      const isRaw = e.target.value === 'raw';
+      $('contract-abi-wrap').classList.toggle('hidden', isRaw);
+      $('contract-raw-wrap').classList.toggle('hidden', !isRaw);
+    };
+
+    $('btn-run-contract').onclick = async () => {
+      const wallets = getSelectedWallets();
+      if (!wallets.length) return toast('请先勾选执行钱包', 'error');
+      const addr = $('contract-address').value.trim();
+      if (!addr) return toast('请输入合约地址', 'error');
+      const dryRun = $('contract-dryrun').checked;
+      if (!dryRun && !confirm(`即将使用 ${wallets.length} 个钱包真实调用合约 ${addr}！确认继续？`)) return;
+
+      const chain = getActiveChain();
+      $('contract-result-body').innerHTML = wallets.map((w, i) => `
+        <tr>
+          <td class="mono">${i + 1}</td>
+          <td>${esc(w.label)}</td>
+          <td class="mono">${shortAddr(w.address)}</td>
+          <td id="ct-st-${i}"><span class="tag">等待中</span></td>
+          <td class="mono" id="ct-msg-${i}">-</td>
+        </tr>
+      `).join('');
+
+      const ac = new AbortController();
+      state.activeAbortController = ac;
+      $('btn-run-contract').disabled = true;
+      $('btn-abort-contract').classList.remove('hidden');
+
+      try {
+        await EvmEngine.executeBatchContractCall({
+          wallets,
+          rpcUrl: chain.rpcUrl,
+          contractAddress: addr,
+          callMode: $('contract-mode').value,
+          functionSignature: $('contract-fn-sig').value,
+          argsJson: $('contract-fn-args').value,
+          rawCalldata: $('contract-raw-data').value,
+          ethValue: $('contract-value').value,
+          dryRun,
+          signal: ac.signal,
+          onStep: (step) => {
+            $(`ct-st-${step.index}`).innerHTML = renderStatusBadge(step.status);
+            const cell = $(`ct-msg-${step.index}`);
+            if (step.txHash && chain.explorer) {
+              cell.innerHTML = `<a class="explorer-link" href="${esc(chain.explorer)}/tx/${esc(step.txHash)}" target="_blank" rel="noopener">${shortAddr(step.txHash)} ↗</a>`;
+            } else {
+              cell.textContent = step.message || '';
+            }
+          }
+        });
+        toast('批量合约调用结束', 'success');
+      } catch (err) {
+        addLog(`合约调用错误: ${err.message}`, 'error');
+        toast(err.message, 'error');
+      } finally {
+        $('btn-run-contract').disabled = false;
+        $('btn-abort-contract').classList.add('hidden');
+        state.activeAbortController = null;
+      }
+    };
+
+    $('btn-abort-contract').onclick = () => state.activeAbortController && state.activeAbortController.abort();
+
+    $('btn-run-sign').onclick = async () => {
+      const wallets = getSelectedWallets();
+      const message = $('sign-message-input').value;
+      if (!wallets.length) return toast('请先勾选钱包', 'error');
+      if (!message) return toast('请输入待签名消息', 'error');
+
+      const results = await EvmEngine.executeBatchSign({ wallets, message, onStep: () => {} });
+      state.lastSignatures = results.map(r => ({
+        label: r.wallet.label,
+        address: r.wallet.address,
+        signature: r.signature
+      }));
+      $('btn-export-sigs').disabled = false;
+      $('sign-result-body').innerHTML = state.lastSignatures.map(s => `
+        <tr>
+          <td>${esc(s.label)}</td>
+          <td class="mono">${shortAddr(s.address)}</td>
+          <td class="mono" style="cursor:pointer;" title="点击复制签名" onclick="navigator.clipboard.writeText('${esc(s.signature)}')">${esc(s.signature.slice(0, 22))}...</td>
+        </tr>
+      `).join('');
+      addLog(`已完成 ${results.length} 个钱包的离线消息签名`, 'success');
+      toast(`批量签名完成 (${results.length} 个)`, 'success');
+    };
+
+    $('btn-export-sigs').onclick = () => {
+      if (!state.lastSignatures.length) return;
+      downloadFile(`signatures_${Date.now()}.json`, JSON.stringify(state.lastSignatures, null, 2));
+    };
+
+    // ==================== NETWORKS & TOKENS ====================
+    $('chains-list').onclick = (e) => {
+      const sw = e.target.closest('.btn-switch-chain');
+      if (sw) {
+        state.activeChainId = sw.dataset.id;
+        state.activeTokenAddress = '';
+        state.balances = {};
+        renderAll();
+        checkActiveRpc();
+        return;
+      }
+      const save = e.target.closest('.btn-save-rpc');
+      if (save) {
+        const id = save.dataset.id;
+        const input = $('chains-list').querySelector(`.chain-rpc-input[data-id="${id}"]`);
+        const chain = state.chains.find(c => c.id === id);
+        if (chain && input) {
+          chain.rpcUrl = input.value.trim();
+          ChainRegistry.saveChains(state.chains);
+          toast(`已保存 ${chain.name} RPC`, 'success');
+          if (id === state.activeChainId) checkActiveRpc();
+        }
+      }
+    };
+
+    $('btn-add-chain').onclick = () => {
+      const name = $('new-chain-name').value.trim();
+      const symbol = $('new-chain-symbol').value.trim() || 'ETH';
+      const rpcUrl = $('new-chain-rpc').value.trim();
+      const chainId = parseInt($('new-chain-id').value, 10) || 0;
+      const explorer = $('new-chain-explorer').value.trim();
+      if (!name || !rpcUrl) return toast('请填写网络名称与 RPC URL', 'error');
+      const id = `custom_${Date.now()}`;
+      state.chains.push({ id, name, symbol, rpcUrl, chainId, explorer, isTestnet: false });
+      ChainRegistry.saveChains(state.chains);
+      state.activeChainId = id;
+      renderAll();
+      checkActiveRpc();
+      toast(`已添加网络 ${name}`, 'success');
+    };
+
+    $('btn-fetch-token').onclick = async () => {
+      const addr = $('new-token-address').value.trim();
+      if (!addr) return toast('请输入代币合约地址', 'error');
+      try {
+        const meta = await EvmEngine.fetchTokenMeta(getActiveChain().rpcUrl, addr);
+        $('new-token-symbol').value = meta.symbol;
+        $('new-token-decimals').value = meta.decimals;
+        toast(`已读取代币: ${meta.symbol} (${meta.decimals} decimals)`, 'success');
+      } catch (err) {
+        toast(`读取失败: ${err.message}`, 'error');
+      }
+    };
+
+    $('btn-add-token').onclick = () => {
+      const address = $('new-token-address').value.trim();
+      const symbol = $('new-token-symbol').value.trim();
+      const decimals = parseInt($('new-token-decimals').value, 10);
+      if (!address || !symbol || isNaN(decimals)) return toast('请填写完整代币信息', 'error');
+      if (!state.tokensByChain[state.activeChainId]) state.tokensByChain[state.activeChainId] = [];
+      state.tokensByChain[state.activeChainId].push({ address, symbol, decimals });
+      ChainRegistry.saveTokens(state.tokensByChain);
+      $('new-token-address').value = '';
+      $('new-token-symbol').value = '';
+      renderAll();
+      toast(`已添加代币 ${symbol}`, 'success');
+    };
+
+    $('tokens-list').onclick = (e) => {
+      const del = e.target.closest('.btn-del-token');
+      if (!del) return;
+      const addr = del.dataset.addr.toLowerCase();
+      state.tokensByChain[state.activeChainId] = getActiveTokens().filter(t => t.address.toLowerCase() !== addr);
+      ChainRegistry.saveTokens(state.tokensByChain);
+      if (state.activeTokenAddress.toLowerCase() === addr) state.activeTokenAddress = '';
+      renderAll();
+      toast('已移除代币', 'info');
+    };
+
+    // ==================== BACKUP & SECURITY ====================
+    $('btn-export-vault').onclick = () => {
+      const raw = VaultCrypto.getStoredVaultRaw();
+      if (!raw) return toast('尚无保险库数据', 'error');
+      downloadFile(`evm_vault_backup_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(raw, null, 2));
+      addLog('已导出 AES-256-GCM 加密保险库备份文件', 'success');
+      toast('加密备份已下载', 'success');
+    };
+
+    $('btn-import-vault').onclick = () => $('security-restore-file').click();
+    $('security-restore-file').onchange = (e) => { handleRestoreFile(e.target.files[0]); e.target.value = ''; };
+
+    $('btn-export-csv-public').onclick = () => {
+      const rows = ['index,label,group,address,note'];
+      state.wallets.forEach((w, i) => {
+        rows.push(`${i + 1},"${(w.label || '').replace(/"/g, '""')}","${(w.group || '').replace(/"/g, '""')}",${w.address},"${(w.note || '').replace(/"/g, '""')}"`);
+      });
+      downloadFile(`wallets_public_${Date.now()}.csv`, '\uFEFF' + rows.join('\n'), 'text/csv;charset=utf-8');
+      toast('已导出公开地址 CSV', 'success');
+    };
+
+    $('btn-export-csv-private').onclick = () => {
+      if (!confirm('⚠️ 警告：此操作将导出包含明文私钥的 CSV 文件！请务必妥善离线保管。确认导出？')) return;
+      const rows = ['index,label,group,address,privateKey,note'];
+      state.wallets.forEach((w, i) => {
+        rows.push(`${i + 1},"${(w.label || '').replace(/"/g, '""')}","${(w.group || '').replace(/"/g, '""')}",${w.address},${w.privateKey},"${(w.note || '').replace(/"/g, '""')}"`);
+      });
+      downloadFile(`wallets_PRIVATE_${Date.now()}.csv`, '\uFEFF' + rows.join('\n'), 'text/csv;charset=utf-8');
+      addLog('已导出明文私钥 CSV（请离线妥善保存）', 'warn');
+    };
+
+    $('btn-change-pwd').onclick = async () => {
+      const p1 = $('change-pwd-new').value;
+      const p2 = $('change-pwd-confirm').value;
+      if (p1.length < 6) return toast('新密码至少 6 位', 'error');
+      if (p1 !== p2) return toast('两次输入不一致', 'error');
+      state.password = p1;
+      await persistVault();
+      $('change-pwd-new').value = '';
+      $('change-pwd-confirm').value = '';
+      addLog('主密码已更新并重新加密保险库', 'success');
+      toast('主密码已更新', 'success');
+    };
+
+    $('btn-wipe-vault').onclick = () => {
+      if (!confirm('⚠️ 极高风险：确定彻底清空本地所有钱包数据吗？若未导出备份将永久丢失！')) return;
+      VaultCrypto.clearVault();
+      lockWorkbench();
+    };
+
+    // Log console toggle & clear
+    $('log-toggle-bar').onclick = (e) => {
+      if (e.target.id === 'btn-clear-logs') return;
+      const c = $('log-console');
+      c.classList.toggle('collapsed');
+      $('log-chevron').textContent = c.classList.contains('collapsed') ? '▲' : '▼';
+    };
+    $('btn-clear-logs').onclick = () => {
+      state.logs = [];
+      $('log-body').innerHTML = '';
+      $('log-count').textContent = '(0)';
+    };
+
+    // Modal close
+    $('modal-close').onclick = closeModal;
+    $('modal-backdrop').onclick = (e) => { if (e.target === $('modal-backdrop')) closeModal(); };
+  }
+
+  // Boot
+  bindEvents();
+  initLockScreen();
+})();
+
+</script>
+</body>
+</html>
