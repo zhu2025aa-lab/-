@@ -5461,14 +5461,58 @@ a.explorer-link:hover {
     $('modal-backdrop').onclick = (e) => { if (e.target === $('modal-backdrop')) closeModal(); };
   }
 
-  // ==================== ACCESS PASSWORD GATE ====================
-  const ACCESS_GATE_SALT = 'w30_gate_2026:';
-  const ACCESS_GATE_HASH = '1d6f5c19c5ab1c3eef4995fb981056b07676012fef6668359a0eee1324a9191e';
-  const ACCESS_GATE_SESSION_KEY = 'w30_access_gate_ok_v1';
+  // ==================== ACCESS PASSWORD GATE (ANTI-BRUTE-FORCE) ====================
+  const ACCESS_GATE_SALT = 'w30_gate_2026_v2:';
+  const ACCESS_GATE_PBKDF2_ITERS = 150000;
+  const ACCESS_GATE_HASH = '070e07147f5a4cf38b0ceece5ecc337c20f70b1cb2ef71f8d09f3ebb3dc17b08';
+  const ACCESS_GATE_SESSION_KEY = 'w30_access_gate_ok_v2';
+  const GATE_FAIL_STORAGE_KEY = 'w30_gate_fail_state_v1';
+  const GATE_COOKIE_NAME = 'w30_gate_lock';
+  const GATE_MAX_ATTEMPTS = 5;
+  const GATE_LOCK_MS = 24 * 60 * 60 * 1000; // 24 hours
 
-  async function sha256Hex(str) {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-    return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+  async function pbkdf2Hex(password, salt, iterations) {
+    const enc = new TextEncoder();
+    const keyMat = await crypto.subtle.importKey('raw', enc.encode(password), { name: 'PBKDF2' }, false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations, hash: 'SHA-256' }, keyMat, 256);
+    return Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function getGateLockState() {
+    let st = { fails: 0, lockUntil: 0, ip: '' };
+    try {
+      const raw = localStorage.getItem(GATE_FAIL_STORAGE_KEY);
+      if (raw) st = { ...st, ...JSON.parse(raw) };
+    } catch {}
+    try {
+      const m = document.cookie.match(new RegExp('(?:^|; )' + GATE_COOKIE_NAME + '=([^;]*)'));
+      if (m) {
+        const cookieUntil = Number(decodeURIComponent(m[1])) || 0;
+        if (cookieUntil > st.lockUntil) {
+          st.lockUntil = cookieUntil;
+          st.fails = Math.max(st.fails, GATE_MAX_ATTEMPTS);
+        }
+      }
+    } catch {}
+    return st;
+  }
+
+  function saveGateLockState(st) {
+    try { localStorage.setItem(GATE_FAIL_STORAGE_KEY, JSON.stringify(st)); } catch {}
+    if (st.lockUntil > Date.now()) {
+      const exp = new Date(st.lockUntil).toUTCString();
+      document.cookie = `${GATE_COOKIE_NAME}=${st.lockUntil}; expires=${exp}; path=/; SameSite=Lax`;
+    } else {
+      document.cookie = `${GATE_COOKIE_NAME}=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+    }
+  }
+
+  function formatRemainTime(ms) {
+    const sec = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
 
   function initAccessGate() {
@@ -5486,19 +5530,83 @@ a.explorer-link:hover {
     gateEl.classList.remove('hidden');
     $('lock-screen').classList.add('hidden');
     $('app-shell').classList.add('hidden');
-    setTimeout(() => $('gate-pwd-input')?.focus(), 50);
 
+    let clientIp = '';
+    fetch('https://api.ipify.org?format=json').then(r => r.json()).then(d => { clientIp = d.ip || ''; }).catch(() => {});
+
+    let lockTimer = null;
+    const renderLockStatus = () => {
+      const st = getGateLockState();
+      const now = Date.now();
+      const errEl = $('gate-error-msg');
+      const inp = $('gate-pwd-input');
+      const btn = $('btn-gate-enter');
+
+      if (st.lockUntil > now) {
+        inp.disabled = true;
+        btn.disabled = true;
+        btn.textContent = '🔒 已触发防爆破锁定';
+        errEl.classList.remove('hidden');
+        const ipTag = st.ip || clientIp ? ` (IP: ${st.ip || clientIp})` : '';
+        errEl.textContent = `⛔ 连续输错 ${GATE_MAX_ATTEMPTS} 次，当前设备/IP${ipTag} 已被锁定 24 小时，剩余解锁时间：${formatRemainTime(st.lockUntil - now)}`;
+        if (!lockTimer) lockTimer = setInterval(renderLockStatus, 1000);
+        return true;
+      } else {
+        if (lockTimer) { clearInterval(lockTimer); lockTimer = null; }
+        if (st.lockUntil > 0 && st.lockUntil <= now) {
+          saveGateLockState({ fails: 0, lockUntil: 0, ip: '' });
+        }
+        inp.disabled = false;
+        btn.disabled = false;
+        btn.textContent = '验证并进入';
+        return false;
+      }
+    };
+
+    if (!renderLockStatus()) {
+      setTimeout(() => $('gate-pwd-input')?.focus(), 50);
+    }
+
+    let verifying = false;
     const verifyGate = async () => {
+      if (verifying || renderLockStatus()) return;
       const val = ($('gate-pwd-input').value || '').trim();
-      const hashed = await sha256Hex(ACCESS_GATE_SALT + val);
+      if (!val) return;
+      verifying = true;
+      const btn = $('btn-gate-enter');
+      btn.disabled = true;
+      btn.textContent = '安全校验中...';
+
+      const hashed = await pbkdf2Hex(val, ACCESS_GATE_SALT, ACCESS_GATE_PBKDF2_ITERS);
       if (hashed === ACCESS_GATE_HASH) {
+        saveGateLockState({ fails: 0, lockUntil: 0, ip: '' });
         sessionStorage.setItem(ACCESS_GATE_SESSION_KEY, ACCESS_GATE_HASH);
         $('gate-error-msg').classList.add('hidden');
         gateEl.classList.add('hidden');
+        verifying = false;
         initLockScreen();
       } else {
-        $('gate-error-msg').classList.remove('hidden');
-        $('gate-pwd-input').select();
+        const st = getGateLockState();
+        st.fails = (st.fails || 0) + 1;
+        st.ip = clientIp || st.ip;
+        // Progressive slowdown on wrong password
+        await new Promise(r => setTimeout(r, Math.min(3000, st.fails * 600)));
+
+        if (st.fails >= GATE_MAX_ATTEMPTS) {
+          st.lockUntil = Date.now() + GATE_LOCK_MS;
+          saveGateLockState(st);
+          verifying = false;
+          renderLockStatus();
+        } else {
+          saveGateLockState(st);
+          const left = GATE_MAX_ATTEMPTS - st.fails;
+          $('gate-error-msg').classList.remove('hidden');
+          $('gate-error-msg').textContent = `访问密码错误，还可尝试 ${left} 次（连续输错 ${GATE_MAX_ATTEMPTS} 次将锁定 24 小时）`;
+          btn.disabled = false;
+          btn.textContent = '验证并进入';
+          $('gate-pwd-input').select();
+          verifying = false;
+        }
       }
     };
     $('btn-gate-enter').onclick = verifyGate;
