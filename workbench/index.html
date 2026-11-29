@@ -6491,7 +6491,8 @@ a.explorer-link:hover {
       if (stratState.busy || !stratState.items.length) return;
       stratState.busy = true;
       try {
-        for (const item of stratState.items) {
+        await getNativeUsdPrice();
+        await Promise.all(stratState.items.map(async (item) => {
           try {
             const cfg = getItemCfg(item);
             const q = await quoteTokenPriceBnb(item.address, item);
@@ -6504,6 +6505,13 @@ a.explorer-link:hover {
               item.prevPrice = item.curPrice || q.priceBnb;
               item.curPrice = q.priceBnb;
               if (!item.highPrice || q.priceBnb > item.highPrice) item.highPrice = q.priceBnb;
+
+              // Sync latest price to My Positions if present
+              const posItem = typeof posState !== 'undefined' && posState.items.find(p => p.address.toLowerCase() === item.address.toLowerCase());
+              if (posItem) {
+                posItem.curPriceBnb = q.priceBnb;
+                if (q.totalSupply > 0) posItem.totalSupply = q.totalSupply;
+              }
 
               if (executeTrades && stratState.running) {
                 const batchesDone = item.batchesBought || 0;
@@ -6533,24 +6541,33 @@ a.explorer-link:hover {
           } catch (err) {
             addLog(`[盯盘报价失败] ${item.symbol || shortAddr(item.address)}: ${err.message}`, 'warn');
           }
-        }
+        }));
         saveStratItems();
+        if (typeof savePositions === 'function') savePositions();
         renderStratTable();
-    renderStratHistory();
-        $('strat-last-tick').textContent = `最新刷新：${new Date().toLocaleTimeString('zh-CN', { hour12: false })}${stratState.running ? ' (自动交易监控中)' : ' (实时看盘中)'}`;
+        renderStratHistory();
+        if (typeof renderPositionsTable === 'function') renderPositionsTable();
+        $('strat-last-tick').textContent = `🟢 实时更新：${new Date().toLocaleTimeString('zh-CN', { hour12: false })}${stratState.running ? ' (自动交易监控中)' : ' (每3秒自动看盘)'}`;
       } finally {
         stratState.busy = false;
       }
     }
 
-    // Passive live price ticker: keeps Strategy table prices fresh every 5s whenever the tab is visible
+    // Passive live price ticker: keeps Strategy table prices fresh every 3s whenever the tab is visible
     setInterval(() => {
       if (!state.password || stratState.running || !stratState.items.length) return;
       const tabEl = $('tab-strategy');
       if (tabEl && !tabEl.classList.contains('hidden')) {
         tickStrategyOnce(false);
       }
-    }, 5000);
+    }, 3000);
+
+    const stratNavBtn = document.querySelector('.nav-item[data-tab="strategy"]');
+    if (stratNavBtn) {
+      stratNavBtn.addEventListener('click', () => {
+        if (stratState.items.length && !stratState.running) tickStrategyOnce(false);
+      });
+    }
 
     async function stratLoop() {
       if (!stratState.running) return;
