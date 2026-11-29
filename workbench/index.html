@@ -1433,8 +1433,12 @@ a.explorer-link:hover {
 
               <div class="form-grid" style="gap:10px;">
                 <div class="form-group">
-                  <label class="form-label">每钱包跟买金额 (BNB)</label>
-                  <input id="copy-buy-amount" type="text" value="0.01" class="input input-sm mono" />
+                  <label class="form-label">每钱包跟买区间 (BNB，防女巫随机)</label>
+                  <div style="display:flex;gap:5px;align-items:center;">
+                    <input id="copy-buy-amount" type="text" value="0.008" class="input input-sm mono" style="flex:1;text-align:center;" title="最小买入 BNB" />
+                    <span style="color:var(--text-muted);">~</span>
+                    <input id="copy-buy-max" type="text" value="0.015" class="input input-sm mono" style="flex:1;text-align:center;" title="最大买入 BNB（与最小相同则为固定金额）" />
+                  </div>
                 </div>
                 <div class="form-group">
                   <label class="form-label">跟卖比例 (%)</label>
@@ -1572,10 +1576,12 @@ a.explorer-link:hover {
 
                 <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;">
                   <span>距高点跌</span>
-                  <input id="strat-dip-pct" type="number" value="30" min="5" max="90" class="input input-sm mono" style="width:60px;text-align:center;" />
-                  <span>% 自动买</span>
-                  <input id="strat-buy-bnb" type="text" value="0.01" class="input input-sm mono" style="width:72px;text-align:center;" />
-                  <span>BNB / 钱包</span>
+                  <input id="strat-dip-pct" type="number" value="30" min="5" max="90" class="input input-sm mono" style="width:56px;text-align:center;" />
+                  <span>% 每钱包随机买</span>
+                  <input id="strat-buy-bnb" type="text" value="0.008" class="input input-sm mono" style="width:64px;text-align:center;" title="每钱包最小买入 BNB" />
+                  <span style="color:var(--text-muted);">~</span>
+                  <input id="strat-buy-max-bnb" type="text" value="0.015" class="input input-sm mono" style="width:64px;text-align:center;" title="每钱包最大买入 BNB（填一样即固定）" />
+                  <span>BNB</span>
                   <button class="btn btn-xs strat-dip1-q" data-v="20">20%</button>
                   <button class="btn btn-xs strat-dip1-q" data-v="30">30%</button>
                   <button class="btn btn-xs strat-dip1-q" data-v="40">40%</button>
@@ -5090,6 +5096,9 @@ a.explorer-link:hover {
       addLog(`[跟单信号] ${record.targetLabel} ${sig.side === 'buy' ? '买入' : '卖出'} ${sig.tokenSymbol} (${shortAddr(sig.tokenAddress)}) -> 触发 ${wallets.length} 个钱包${dryRun ? '模拟' : '实盘'}跟单`, 'warn');
 
       let okCnt = 0, failCnt = 0;
+      const cMin = Number($('copy-buy-amount').value.trim()) || 0.008;
+      const cMax = Number($('copy-buy-max')?.value.trim()) || cMin;
+      const cIsRand = cMax > cMin;
       try {
         await EvmEngine.executeBatchSwap({
           wallets,
@@ -5100,8 +5109,10 @@ a.explorer-link:hover {
           tokenAddress: sig.tokenAddress,
           routeMode: 'auto',
           side: sig.side,
-          amountMode: 'fixed',
-          fixedAmount: $('copy-buy-amount').value.trim() || '0.01',
+          amountMode: cIsRand ? 'random' : 'fixed',
+          fixedAmount: String(cMin),
+          minAmount: String(cMin),
+          maxAmount: String(Math.max(cMin, cMax)),
           sellPercent: Number($('copy-sell-pct').value) || 100,
           slippagePct: Number($('copy-slippage').value) || 10,
           gasPriceGwei: $('copy-gas-gwei').value.trim(),
@@ -5244,16 +5255,23 @@ a.explorer-link:hover {
       if (!el) return;
       const c = getGlobalStratCfg();
       const wCnt = getSelectedWallets().length;
-      const perBatch = wCnt * (Number(c.buyBnb) || 0);
-      const total = perBatch * c.batches;
-      el.textContent = `${wCnt} 钱包 × ${c.batches} 批 = 预计共 ${total.toFixed(3)} BNB`;
+      const lo = Number(c.buyBnb) || 0;
+      const hi = Math.max(lo, Number(c.buyMaxBnb) || lo);
+      const totalLo = wCnt * lo * c.batches;
+      const totalHi = wCnt * hi * c.batches;
+      el.textContent = hi > lo
+        ? `${wCnt} 钱包 × ${c.batches} 批 = 约 ${totalLo.toFixed(3)} ~ ${totalHi.toFixed(3)} BNB`
+        : `${wCnt} 钱包 × ${c.batches} 批 = 约 ${totalLo.toFixed(3)} BNB`;
     }
     window.updateStratBudgetEst = updateStratBudgetEst;
 
     function getGlobalStratCfg() {
+      const buyMin = ($('strat-buy-bnb')?.value || '0.008').trim();
+      const buyMax = ($('strat-buy-max-bnb')?.value || buyMin).trim();
       return {
         dipPct: Math.abs(Number($('strat-dip-pct')?.value) || 30),
-        buyBnb: ($('strat-buy-bnb')?.value || '0.01').trim(),
+        buyBnb: buyMin,
+        buyMaxBnb: buyMax,
         batches: Math.max(1, Math.min(10, parseInt($('strat-batches')?.value, 10) || 1)),
         batchStep: Math.max(1, Math.min(30, Number($('strat-batch-step')?.value) || 5)),
         dip1Wallets: '',
@@ -5284,6 +5302,7 @@ a.explorer-link:hover {
         const c = JSON.parse(raw);
         if (c.dipPct !== undefined) $('strat-dip-pct').value = c.dipPct;
         if (c.buyBnb !== undefined) $('strat-buy-bnb').value = c.buyBnb;
+        if (c.buyMaxBnb !== undefined && $('strat-buy-max-bnb')) $('strat-buy-max-bnb').value = c.buyMaxBnb;
         if (c.batches !== undefined && $('strat-batches')) $('strat-batches').value = c.batches;
         if (c.batchStep !== undefined && $('strat-batch-step')) $('strat-batch-step').value = c.batchStep;
         if (c.beProfit !== undefined) $('strat-be-profit').value = c.beProfit;
@@ -5303,7 +5322,7 @@ a.explorer-link:hover {
       b.onclick = () => { $('strat-dip-pct').value = b.dataset.v; saveGlobalStratCfg(); renderStratTable(); updateStratBudgetEst(); };
     });
 
-    ['strat-dip-pct', 'strat-buy-bnb', 'strat-batches', 'strat-batch-step', 'strat-be-profit', 'strat-be-sell', 'strat-tp-profit', 'strat-sl-pct', 'strat-trail-pct', 'strat-en-be', 'strat-en-tp', 'strat-en-sl', 'strat-en-trail'].forEach(id => {
+    ['strat-dip-pct', 'strat-buy-bnb', 'strat-buy-max-bnb', 'strat-batches', 'strat-batch-step', 'strat-be-profit', 'strat-be-sell', 'strat-tp-profit', 'strat-sl-pct', 'strat-trail-pct', 'strat-en-be', 'strat-en-tp', 'strat-en-sl', 'strat-en-trail'].forEach(id => {
       const el = $(id);
       if (el) {
         el.addEventListener('change', () => { saveGlobalStratCfg(); renderStratTable(); updateStratBudgetEst(); });
@@ -5394,7 +5413,8 @@ a.explorer-link:hover {
           pnlHtml = `${fmtPrice(item.entryPrice)} <strong style="color:${pColor};">(${pnl >= 0 ? '+' : ''}${pnl.toFixed(1)}%)</strong>`;
         }
         const batchesDone = item.batchesBought || 0;
-        const ruleDigest = `跌${cfg.dipPct}%起买${cfg.buyBnb} BNB (分${cfg.batches}批·每再跌${cfg.batchStep}%补) | 出本+${cfg.beProfit}% | 盈+${cfg.tpProfit}% | 损-${cfg.slPct}%`;
+        const amtLabel = (Number(cfg.buyMaxBnb) > Number(cfg.buyBnb)) ? `${cfg.buyBnb}~${cfg.buyMaxBnb}` : cfg.buyBnb;
+        const ruleDigest = `跌${cfg.dipPct}%起随机买${amtLabel} BNB (分${cfg.batches}批·每再跌${cfg.batchStep}%补) | 出本+${cfg.beProfit}% | 盈+${cfg.tpProfit}% | 损-${cfg.slPct}%`;
         let nextHint = '';
         if ((item.status === 'watching' || (item.status === 'holding' && batchesDone < cfg.batches)) && item.highPrice > 0 && item.curPrice > 0) {
           const nextDropTarget = cfg.dipPct + batchesDone * cfg.batchStep;
@@ -5469,10 +5489,13 @@ a.explorer-link:hover {
       const isBuy = action === 'buy' || action === 'buy2';
       const side = isBuy ? 'buy' : 'sell';
       const sellPct = action === 'principal_out' ? cfg.beSell : 100;
-      const buyBnb = action === 'buy2' ? (cfg.buy2Bnb || '0.02') : (cfg.buyBnb || '0.01');
+      const buyMin = Number(cfg.buyBnb) || 0.008;
+      const buyMax = Math.max(buyMin, Number(cfg.buyMaxBnb) || buyMin);
+      const isRandAmt = buyMax > buyMin;
+      const avgBuyBnb = (buyMin + buyMax) / 2;
 
       playBeep(isBuy ? 660 : 990, 0.18);
-      addLog(`[策略触发] ${item.symbol} -> ${action === 'buy' ? '1档暴跌抄底 ' + buyBnb + ' BNB' : (action === 'buy2' ? '2档深跌补仓 ' + buyBnb + ' BNB' : (action === 'principal_out' ? '盈利出本卖出 ' + sellPct + '%' : '止盈/止损清仓 100%'))} (${dryRun ? '模拟' : '实盘'}) · ${wallets.length} 钱包`, 'warn');
+      addLog(`[策略触发] ${item.symbol} -> ${isBuy ? `分批抄底 ${isRandAmt ? buyMin + '~' + buyMax : buyMin} BNB/钱包` : (action === 'principal_out' ? '盈利出本卖出 ' + sellPct + '%' : '止盈/止损清仓 100%')} (${dryRun ? '模拟' : '实盘'}) · ${wallets.length} 钱包`, 'warn');
 
       let ok = 0, fail = 0;
       try {
@@ -5485,8 +5508,10 @@ a.explorer-link:hover {
           tokenAddress: item.address,
           routeMode: 'auto',
           side,
-          amountMode: 'fixed',
-          fixedAmount: buyBnb,
+          amountMode: isRandAmt ? 'random' : 'fixed',
+          fixedAmount: String(buyMin),
+          minAmount: String(buyMin),
+          maxAmount: String(buyMax),
           sellPercent: sellPct,
           slippagePct: Number($('strat-slippage').value) || 15,
           gasPriceGwei: $('strat-gas-gwei').value.trim(),
@@ -5501,7 +5526,7 @@ a.explorer-link:hover {
         });
         if (ok > 0) {
           if (action === 'buy' || action === 'buy2') {
-            const bnbSpent = Number(buyBnb) || 0.01;
+            const bnbSpent = avgBuyBnb || 0.01;
             const prevSpent = item.totalSpentBnb || 0;
             const prevTok = item.estTokens || 0;
             const newTok = item.curPrice > 0 ? (bnbSpent / item.curPrice) : 0;
