@@ -1691,6 +1691,34 @@ a.explorer-link:hover {
               </table>
             </div>
           </div>
+
+          <!-- Strategy Execution & Position History -->
+          <div class="card">
+            <div class="toolbar" style="margin-bottom:10px;">
+              <strong style="font-size:13.5px;">📜 策略成交 & 仓位记录</strong>
+              <span id="strat-history-count" class="tag">0 条记录</span>
+              <div class="toolbar-spacer"></div>
+              <button id="btn-clear-strat-history" class="btn btn-xs">清空记录</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>时间</th>
+                    <th>代币</th>
+                    <th>动作</th>
+                    <th>触发价 ($)</th>
+                    <th>钱包数 / 金额</th>
+                    <th>模式 / 结果</th>
+                    <th>Tx 链接</th>
+                  </tr>
+                </thead>
+                <tbody id="strat-history-body">
+                  <tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:16px;">暂无抄底或止盈成交记录</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </section>
 
         <!-- TAB 3: BATCH DISPERSE (1 -> MANY) -->
@@ -3550,6 +3578,7 @@ a.explorer-link:hover {
     DEX_V2_ROUTER_ABI,
     DEX_V3_QUOTER_ABI,
     DEX_V3_ROUTER_ABI,
+    FLAP_PORTAL_ABI,
     formatUnitsSafe,
     checkRpcHealth,
     generateWallets,
@@ -5176,6 +5205,7 @@ a.explorer-link:hover {
                 });
                 saveStratItems();
                 renderStratTable();
+    renderStratHistory();
                 addLog(`[跟单→止盈联动] 已自动将 ${sig.tokenSymbol} 加入「抄底止盈」托管自动出本/止盈/止损`, 'success');
               }
             }).catch(() => {});
@@ -5256,14 +5286,60 @@ a.explorer-link:hover {
     // ==================== DIP-BUY & TAKE-PROFIT STRATEGY ENGINE ====================
     const STRAT_STORAGE_KEY = 'w30_dip_strategy_tokens_v1';
     const STRAT_CFG_KEY = 'w30_dip_strategy_cfg_v1';
+    const STRAT_HISTORY_KEY = 'w30_dip_strategy_history_v1';
     const stratState = {
       running: false,
       timer: null,
       busy: false,
       items: (() => {
         try { return JSON.parse(localStorage.getItem(STRAT_STORAGE_KEY) || '[]'); } catch { return []; }
+      })(),
+      history: (() => {
+        try { return JSON.parse(localStorage.getItem(STRAT_HISTORY_KEY) || '[]'); } catch { return []; }
       })()
     };
+
+    function saveStratHistory() {
+      try { localStorage.setItem(STRAT_HISTORY_KEY, JSON.stringify(stratState.history.slice(0, 100))); } catch {}
+    }
+
+    function renderStratHistory() {
+      const el = $('strat-history-body');
+      if (!el) return;
+      if ($('strat-history-count')) $('strat-history-count').textContent = `${stratState.history.length} 条记录`;
+      if (!stratState.history.length) {
+        el.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:16px;">暂无抄底或止盈成交记录</td></tr>';
+        return;
+      }
+      const chain = getActiveChain();
+      const actTag = (a) => {
+        const m = {
+          buy: '<span class="tag tag-success">🟢 抄底建仓</span>',
+          principal_out: '<span class="tag tag-purple">🎯 盈利出本</span>',
+          tp: '<span class="tag tag-success">💰 止盈清仓</span>',
+          sl: '<span class="tag tag-danger">🛡️ 止损离场</span>'
+        };
+        return m[a] || `<span class="tag">${esc(a)}</span>`;
+      };
+      el.innerHTML = stratState.history.map(h => `
+        <tr>
+          <td class="mono" style="color:var(--text-muted);">${esc(h.time)}</td>
+          <td><strong>${esc(h.symbol)}</strong></td>
+          <td>${actTag(h.action)}</td>
+          <td class="mono">${esc(h.priceUsd || '-')}</td>
+          <td class="mono">${esc(h.detail || '-')}</td>
+          <td>${h.dryRun ? '<span class="tag tag-warning">模拟</span>' : '<span class="tag tag-danger">实盘</span>'} <span style="font-size:12px;">成功 ${h.ok} / 失败 ${h.fail}</span></td>
+          <td class="mono">${h.firstTx && chain.explorer ? `<a class="explorer-link" href="${esc(chain.explorer)}/tx/${esc(h.firstTx)}" target="_blank">${shortAddr(h.firstTx)} ↗</a>` : '-'}</td>
+        </tr>
+      `).join('');
+    }
+    if ($('btn-clear-strat-history')) {
+      $('btn-clear-strat-history').onclick = () => {
+        stratState.history = [];
+        saveStratHistory();
+        renderStratHistory();
+      };
+    }
 
     function playBeep(freq = 880, dur = 0.16) {
       if (!$('strat-en-sound')?.checked) return;
@@ -5395,6 +5471,7 @@ a.explorer-link:hover {
         $('strat-en-sl').checked = true;
         saveGlobalStratCfg();
         renderStratTable();
+    renderStratHistory();
         toast(`已应用快捷方案：跌${btn.dataset.dip}%抄底 · 涨${btn.dataset.be}%卖${btn.dataset.besell}%出本 · 涨${btn.dataset.tp}%止盈 · 跌${btn.dataset.sl}%止损`, 'success');
       };
     });
@@ -5541,6 +5618,7 @@ a.explorer-link:hover {
           <td class="mono">${pnlHtml}</td>
           <td>${statusBadge(item.status)}</td>
           <td style="text-align:right;white-space:nowrap;">
+            <button class="btn btn-xs btn-st-pos" data-i="${idx}" title="实时查询选中钱包当前持有该币数量与美元估值">📊 查仓位</button>
             <button class="btn btn-xs btn-primary btn-st-cfg" data-i="${idx}" title="自定义该币独立的抄底/出本/止盈/止损参数">⚙️ 设策略</button>
             <button class="btn btn-xs btn-success btn-st-buy" data-i="${idx}" title="立即按策略抄底买入">抄底</button>
             <button class="btn btn-xs btn-warning btn-st-be" data-i="${idx}" title="立即卖出出本比例">出本</button>
@@ -5552,26 +5630,67 @@ a.explorer-link:hover {
       }).join('');
     }
 
-    async function quoteTokenPriceBnb(tokenAddr) {
+    async function quoteTokenPriceBnb(tokenAddr, existingItem = null) {
       const chain = getActiveChain();
-      const [res] = await Promise.all([
-        EvmEngine.detectBestSwapRoute({
-          rpcUrl: chain.rpcUrl,
-          chain,
-          routerAddress: chain.dexRouter,
-          tokenAddress: tokenAddr,
-          sampleNative: '0.01'
-        }),
-        getNativeUsdPrice()
-      ]);
-      let totalSupply = 0;
-      try {
-        const provider = new ethers.JsonRpcProvider(chain.rpcUrl);
-        const tc = new ethers.Contract(tokenAddr, EvmEngine.ERC20_ABI, provider);
-        const rawSup = await tc.totalSupply();
-        totalSupply = Number(ethers.formatUnits(rawSup, res.token.decimals));
-      } catch {}
-      if (!res.best) return { symbol: res.token.symbol, decimals: res.token.decimals, totalSupply, priceBnb: 0, routeLabel: '无池子' };
+      const provider = new ethers.JsonRpcProvider(chain.rpcUrl);
+      const amountIn = ethers.parseUnits('0.01', 18);
+      await getNativeUsdPrice();
+
+      // Fast path: if we already know the token's best pool & metadata, do just 1 RPC call!
+      if (existingItem && existingItem.cachedRoute && existingItem.decimals !== undefined) {
+        try {
+          let outRaw = 0n;
+          if (existingItem.cachedRoute === 'flap' && chain.flapPortal) {
+            const fp = new ethers.Contract(chain.flapPortal, EvmEngine.FLAP_PORTAL_ABI, provider);
+            const q = await fp.quoteExactInput.staticCall({ inputToken: ethers.ZeroAddress, outputToken: tokenAddr, inputAmount: amountIn });
+            outRaw = typeof q === 'bigint' ? q : (q.outputAmount ?? q[0]);
+          } else if (existingItem.cachedRoute === 'v3_bnb' && chain.dexV3Quoter) {
+            const qt = new ethers.Contract(chain.dexV3Quoter, EvmEngine.DEX_V3_QUOTER_ABI, provider);
+            const q = await qt.quoteExactInputSingle.staticCall({ tokenIn: chain.wrappedNative, tokenOut: tokenAddr, amountIn, fee: existingItem.cachedFee || 2500, sqrtPriceLimitX96: 0n });
+            outRaw = q.amountOut ?? q[0];
+          } else if (chain.dexRouter) {
+            const v2 = new ethers.Contract(chain.dexRouter, EvmEngine.DEX_V2_ROUTER_ABI, provider);
+            const path = existingItem.cachedRoute === 'v2_bnb_usdt' && chain.usdtAddress
+              ? [chain.wrappedNative, chain.usdtAddress, tokenAddr]
+              : [chain.wrappedNative, tokenAddr];
+            const amts = await v2.getAmountsOut(amountIn, path);
+            outRaw = amts[amts.length - 1];
+          }
+          if (outRaw > 0n) {
+            const tokensPer001 = Number(ethers.formatUnits(outRaw, existingItem.decimals));
+            const priceBnb = tokensPer001 > 0 ? (0.01 / tokensPer001) : 0;
+            return {
+              symbol: existingItem.symbol,
+              decimals: existingItem.decimals,
+              totalSupply: existingItem.totalSupply || 0,
+              priceBnb,
+              routeLabel: existingItem.routeLabel,
+              cachedRoute: existingItem.cachedRoute,
+              cachedFee: existingItem.cachedFee || 0
+            };
+          }
+        } catch {
+          // Fallback to full probe if token graduated (e.g. Flap -> PancakeSwap V2/V3)!
+        }
+      }
+
+      // Full probe (first time or after pool migration)
+      const res = await EvmEngine.detectBestSwapRoute({
+        rpcUrl: chain.rpcUrl,
+        chain,
+        routerAddress: chain.dexRouter,
+        tokenAddress: tokenAddr,
+        sampleNative: '0.01'
+      });
+      let totalSupply = existingItem?.totalSupply || 0;
+      if (!totalSupply) {
+        try {
+          const tc = new ethers.Contract(tokenAddr, EvmEngine.ERC20_ABI, provider);
+          const rawSup = await tc.totalSupply();
+          totalSupply = Number(ethers.formatUnits(rawSup, res.token.decimals));
+        } catch {}
+      }
+      if (!res.best) return { symbol: res.token.symbol, decimals: res.token.decimals, totalSupply, priceBnb: 0, routeLabel: '无池子', cachedRoute: '', cachedFee: 0 };
       const tokensPer001 = Number(ethers.formatUnits(res.best.outRaw, res.token.decimals));
       const priceBnb = tokensPer001 > 0 ? (0.01 / tokensPer001) : 0;
       return {
@@ -5579,7 +5698,9 @@ a.explorer-link:hover {
         decimals: res.token.decimals,
         totalSupply,
         priceBnb,
-        routeLabel: res.best.label
+        routeLabel: res.best.label,
+        cachedRoute: res.best.routeType,
+        cachedFee: res.best.fee || 0
       };
     }
 
@@ -5615,7 +5736,7 @@ a.explorer-link:hover {
       playBeep(isBuy ? 660 : 990, 0.18);
       addLog(`[策略触发] ${item.symbol} -> ${isBuy ? `分批抄底 ${isRandAmt ? buyMin + '~' + buyMax : buyMin} BNB/钱包` : (action === 'principal_out' ? '盈利出本卖出 ' + sellPct + '%' : '止盈/止损清仓 100%')} (${dryRun ? '模拟' : '实盘'}) · ${wallets.length} 钱包`, 'warn');
 
-      let ok = 0, fail = 0;
+      let ok = 0, fail = 0, firstTx = '';
       try {
         await EvmEngine.executeBatchSwap({
           wallets,
@@ -5638,10 +5759,24 @@ a.explorer-link:hover {
           delayMaxSec: 0,
           dryRun,
           onStep: (step) => {
+            if (step.txHash && !firstTx) firstTx = step.txHash;
             if (step.status === 'confirmed' || step.status === 'simulated') ok++;
             if (step.status === 'failed') fail++;
           }
         });
+        stratState.history.unshift({
+          time: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+          symbol: item.symbol || 'TOKEN',
+          action,
+          priceUsd: fmtPrice(item.curPrice),
+          detail: isBuy ? `${wallets.length}钱包 · ${isRandAmt ? buyMin + '~' + buyMax : buyMin} BNB` : `${wallets.length}钱包 · 卖${sellPct}%`,
+          dryRun,
+          ok,
+          fail,
+          firstTx
+        });
+        saveStratHistory();
+        renderStratHistory();
         if (ok > 0) {
           if (action === 'buy' || action === 'buy2') {
             const bnbSpent = avgBuyBnb || 0.01;
@@ -5663,6 +5798,7 @@ a.explorer-link:hover {
           }
           saveStratItems();
           renderStratTable();
+    renderStratHistory();
         }
         addLog(`[策略完成] ${item.symbol} ${action}: 成功 ${ok} / 失败 ${fail}`, fail ? 'warn' : 'success');
       } catch (err) {
@@ -5670,54 +5806,70 @@ a.explorer-link:hover {
       }
     }
 
-    async function tickStrategyOnce() {
+    async function tickStrategyOnce(executeTrades = true) {
       if (stratState.busy || !stratState.items.length) return;
       stratState.busy = true;
+      try {
+        for (const item of stratState.items) {
+          try {
+            const cfg = getItemCfg(item);
+            const q = await quoteTokenPriceBnb(item.address, item);
+            if (q.symbol) item.symbol = q.symbol;
+            if (q.decimals !== undefined) item.decimals = q.decimals;
+            if (q.totalSupply > 0) item.totalSupply = q.totalSupply;
+            if (q.cachedRoute) { item.cachedRoute = q.cachedRoute; item.cachedFee = q.cachedFee || 0; }
+            item.routeLabel = q.routeLabel;
+            if (q.priceBnb > 0) {
+              item.prevPrice = item.curPrice || q.priceBnb;
+              item.curPrice = q.priceBnb;
+              if (!item.highPrice || q.priceBnb > item.highPrice) item.highPrice = q.priceBnb;
 
-      for (const item of stratState.items) {
-        try {
-          const cfg = getItemCfg(item);
-          const q = await quoteTokenPriceBnb(item.address);
-          if (q.symbol) item.symbol = q.symbol;
-          if (q.totalSupply > 0) item.totalSupply = q.totalSupply;
-          item.routeLabel = q.routeLabel;
-          if (q.priceBnb > 0) {
-            item.curPrice = q.priceBnb;
-            if (!item.highPrice || q.priceBnb > item.highPrice) item.highPrice = q.priceBnb;
+              if (executeTrades && stratState.running) {
+                const batchesDone = item.batchesBought || 0;
+                const ddFromHigh = item.highPrice > 0 ? ((item.curPrice - item.highPrice) / item.highPrice * 100) : 0;
+                const nextBatchDrop = cfg.dipPct + batchesDone * cfg.batchStep;
 
-            const batchesDone = item.batchesBought || 0;
-            const ddFromHigh = item.highPrice > 0 ? ((item.curPrice - item.highPrice) / item.highPrice * 100) : 0;
-            const nextBatchDrop = cfg.dipPct + batchesDone * cfg.batchStep;
+                if ((item.status === 'watching' || item.status === 'holding') && batchesDone < cfg.batches && item.highPrice > 0 && ddFromHigh <= -nextBatchDrop) {
+                  await triggerStratTrade(item, 'buy');
+                } else if ((item.status === 'holding' || item.status === 'principal_out') && item.entryPrice > 0) {
+                  if (!item.peakAfterEntry || item.curPrice > item.peakAfterEntry) item.peakAfterEntry = item.curPrice;
+                  const pnl = (item.curPrice - item.entryPrice) / item.entryPrice * 100;
+                  const trailDd = item.peakAfterEntry > 0 ? ((item.curPrice - item.peakAfterEntry) / item.peakAfterEntry * 100) : 0;
 
-            if ((item.status === 'watching' || item.status === 'holding') && batchesDone < cfg.batches && item.highPrice > 0 && ddFromHigh <= -nextBatchDrop) {
-              await triggerStratTrade(item, 'buy');
-            } else if ((item.status === 'holding' || item.status === 'principal_out') && item.entryPrice > 0) {
-              if (!item.peakAfterEntry || item.curPrice > item.peakAfterEntry) item.peakAfterEntry = item.curPrice;
-              const pnl = (item.curPrice - item.entryPrice) / item.entryPrice * 100;
-              const trailDd = item.peakAfterEntry > 0 ? ((item.curPrice - item.peakAfterEntry) / item.peakAfterEntry * 100) : 0;
-
-              if (cfg.enTp && pnl >= cfg.tpProfit) {
-                await triggerStratTrade(item, 'tp');
-              } else if (item.status === 'holding' && cfg.enBe && pnl >= cfg.beProfit) {
-                await triggerStratTrade(item, 'principal_out');
-              } else if (cfg.enTrail && item.peakAfterEntry > item.entryPrice * 1.15 && trailDd <= -cfg.trailPct) {
-                addLog(`[移动止盈触发] ${item.symbol} 从高点回撤 ${trailDd.toFixed(1)}% (阈值 -${cfg.trailPct}%)`, 'warn');
-                await triggerStratTrade(item, 'tp');
-              } else if (cfg.enSl && pnl <= -cfg.slPct) {
-                await triggerStratTrade(item, 'sl');
+                  if (cfg.enTp && pnl >= cfg.tpProfit) {
+                    await triggerStratTrade(item, 'tp');
+                  } else if (item.status === 'holding' && cfg.enBe && pnl >= cfg.beProfit) {
+                    await triggerStratTrade(item, 'principal_out');
+                  } else if (cfg.enTrail && item.peakAfterEntry > item.entryPrice * 1.15 && trailDd <= -cfg.trailPct) {
+                    addLog(`[移动止盈触发] ${item.symbol} 从高点回撤 ${trailDd.toFixed(1)}% (阈值 -${cfg.trailPct}%)`, 'warn');
+                    await triggerStratTrade(item, 'tp');
+                  } else if (cfg.enSl && pnl <= -cfg.slPct) {
+                    await triggerStratTrade(item, 'sl');
+                  }
+                }
               }
             }
+          } catch (err) {
+            addLog(`[盯盘报价失败] ${item.symbol || shortAddr(item.address)}: ${err.message}`, 'warn');
           }
-        } catch (err) {
-          addLog(`[盯盘报价失败] ${item.symbol || shortAddr(item.address)}: ${err.message}`, 'warn');
         }
+        saveStratItems();
+        renderStratTable();
+    renderStratHistory();
+        $('strat-last-tick').textContent = `最新刷新：${new Date().toLocaleTimeString('zh-CN', { hour12: false })}${stratState.running ? ' (自动交易监控中)' : ' (实时看盘中)'}`;
+      } finally {
+        stratState.busy = false;
       }
-
-      saveStratItems();
-      renderStratTable();
-      $('strat-last-tick').textContent = `最新刷新：${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`;
-      stratState.busy = false;
     }
+
+    // Passive live price ticker: keeps Strategy table prices fresh every 5s whenever the tab is visible
+    setInterval(() => {
+      if (!state.password || stratState.running || !stratState.items.length) return;
+      const tabEl = $('tab-strategy');
+      if (tabEl && !tabEl.classList.contains('hidden')) {
+        tickStrategyOnce(false);
+      }
+    }, 5000);
 
     async function stratLoop() {
       if (!stratState.running) return;
@@ -5743,12 +5895,15 @@ a.explorer-link:hover {
           stratState.items.push({
             address: addr,
             symbol: q.symbol || 'TOKEN',
+            decimals: q.decimals ?? 18,
             totalSupply: q.totalSupply || 0,
             routeLabel: q.routeLabel,
+            cachedRoute: q.cachedRoute || '',
+            cachedFee: q.cachedFee || 0,
             highPrice: q.priceBnb,
             curPrice: q.priceBnb,
             entryPrice: 0,
-            dip2Done: false,
+            batchesBought: 0,
             status: 'watching'
           });
           added++;
@@ -5761,6 +5916,7 @@ a.explorer-link:hover {
         saveStratItems();
         $('strat-add-ca').value = '';
         renderStratTable();
+    renderStratHistory();
         toast(`成功添加 ${added} 个监控标的`, 'success');
       } else {
         toast('未添加新标的（可能地址无效或已在列表中）', 'info');
@@ -5866,6 +6022,7 @@ a.explorer-link:hover {
               saveStratItems();
               closeModal();
               renderStratTable();
+    renderStratHistory();
               toast('已恢复为跟随全局策略参数', 'info');
             }
           },
@@ -5901,6 +6058,7 @@ a.explorer-link:hover {
               saveStratItems();
               closeModal();
               renderStratTable();
+    renderStratHistory();
               toast(`已保存 ${item.symbol} 的独立策略`, 'success');
             }
           }
@@ -5911,12 +6069,53 @@ a.explorer-link:hover {
       };
     }
 
+    async function openStratPositionModal(idx) {
+      const item = stratState.items[idx];
+      if (!item) return;
+      const wallets = getSelectedWallets();
+      if (!wallets.length) return toast('请先选择要查仓位的钱包', 'info');
+      const chain = getActiveChain();
+      openModal(`📊 链上持仓明细 - ${item.symbol}`, '<div style="padding:16px;text-align:center;color:var(--text-secondary);">正在并发查询各钱包链上余额...</div>', [{ text: '关闭', onClick: closeModal }]);
+      try {
+        await getNativeUsdPrice();
+        const meta = { address: item.address, symbol: item.symbol, decimals: item.decimals ?? 18 };
+        const res = await EvmEngine.fetchBalances({ wallets, rpcUrl: chain.rpcUrl, token: meta, concurrency: 6 });
+        const usdRate = cachedNativeUsd.price || 600;
+        const unitUsd = (item.curPrice || 0) * usdRate;
+        let totalTok = 0;
+        const rows = res.map((r, i) => {
+          const amt = Number(r.tokenFormatted) || 0;
+          totalTok += amt;
+          const valUsd = amt * unitUsd;
+          return `<tr>
+            <td class="mono">#${i + 1}</td>
+            <td>${esc(wallets[i].label)}</td>
+            <td class="mono">${esc(r.tokenFormatted || '0')}</td>
+            <td class="mono" style="color:var(--success);">$${valUsd.toFixed(2)}</td>
+          </tr>`;
+        }).join('');
+        $('modal-body').innerHTML = `
+          <div class="alert alert-info" style="margin-bottom:10px;">
+            合计持仓：<strong>${totalTok.toFixed(4)} ${esc(item.symbol)}</strong> · 估算总价值：<strong>$${(totalTok * unitUsd).toFixed(2)}</strong>
+          </div>
+          <div class="table-wrap" style="max-height:280px;">
+            <table>
+              <thead><tr><th>#</th><th>钱包</th><th>持有数量</th><th>当前估值 ($)</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>`;
+      } catch (err) {
+        $('modal-body').innerHTML = `<div class="alert alert-danger">查询失败: ${esc(err.message)}</div>`;
+      }
+    }
+
     $('strat-table-body').onclick = (e) => {
       const btn = e.target.closest('button');
       if (!btn) return;
       const idx = Number(btn.dataset.i);
       const item = stratState.items[idx];
       if (!item) return;
+      if (btn.classList.contains('btn-st-pos')) return openStratPositionModal(idx);
       if (btn.classList.contains('btn-st-cfg')) return openStratItemCfgModal(idx);
       if (btn.classList.contains('btn-st-buy')) return triggerStratTrade(item, 'buy');
       if (btn.classList.contains('btn-st-be')) return triggerStratTrade(item, 'principal_out');
@@ -5930,6 +6129,7 @@ a.explorer-link:hover {
         item.status = 'watching';
         saveStratItems();
         renderStratTable();
+    renderStratHistory();
         toast(`已重置 ${item.symbol} 监控状态`, 'info');
         return;
       }
@@ -5937,10 +6137,12 @@ a.explorer-link:hover {
         stratState.items.splice(idx, 1);
         saveStratItems();
         renderStratTable();
+    renderStratHistory();
       }
     };
 
     renderStratTable();
+    renderStratHistory();
 
     // ==================== BATCH DISPERSE ====================
     function updateDisperseSummary() {
