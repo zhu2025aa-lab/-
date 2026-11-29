@@ -603,6 +603,7 @@ tbody tr.selected-row {
 .tag {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 11.5px;
@@ -738,12 +739,13 @@ tbody tr.selected-row {
 /* Toast */
 .toast-container {
   position: fixed;
-  top: 18px;
+  top: 66px;
   right: 18px;
   z-index: 2000;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  pointer-events: none;
 }
 
 @keyframes toastSlideIn {
@@ -5730,20 +5732,24 @@ a.explorer-link:hover {
         `⚙️ 自定义策略参数 - ${item.symbol}`,
         `<div class="form-grid" style="gap:10px;">
           <div class="form-group">
-            <label class="form-label">1档回调抄底 (%)</label>
+            <label class="form-label">回调触发买入 (%)</label>
             <input id="m-st-dip" type="number" class="input input-sm mono" value="${c.dipPct}" />
           </div>
           <div class="form-group">
-            <label class="form-label">1档每钱包买 (BNB)</label>
-            <input id="m-st-bnb" type="text" class="input input-sm mono" value="${esc(c.buyBnb)}" />
+            <label class="form-label">每钱包随机买区间 (BNB)</label>
+            <div style="display:flex;gap:5px;align-items:center;">
+              <input id="m-st-bnb" type="text" class="input input-sm mono" style="flex:1;" value="${esc(c.buyBnb)}" />
+              <span>~</span>
+              <input id="m-st-bnb-max" type="text" class="input input-sm mono" style="flex:1;" value="${esc(c.buyMaxBnb || c.buyBnb)}" />
+            </div>
           </div>
           <div class="form-group">
-            <label class="form-label"><input id="m-st-en-dip2" type="checkbox" ${c.enDip2 ? 'checked' : ''} /> 2档补仓回调 (%)</label>
-            <input id="m-st-dip2" type="number" class="input input-sm mono" value="${c.dip2Pct}" />
+            <label class="form-label">分批建仓批数</label>
+            <input id="m-st-batches" type="number" min="1" max="10" class="input input-sm mono" value="${c.batches || 1}" />
           </div>
           <div class="form-group">
-            <label class="form-label">2档每钱包补 (BNB)</label>
-            <input id="m-st-bnb2" type="text" class="input input-sm mono" value="${esc(c.buy2Bnb)}" />
+            <label class="form-label">每再跌补下一批 (%)</label>
+            <input id="m-st-bstep" type="number" min="1" max="30" class="input input-sm mono" value="${c.batchStep || 5}" />
           </div>
           <div class="form-group">
             <label class="form-label">🎯 盈利出本涨幅 (%)</label>
@@ -5762,11 +5768,11 @@ a.explorer-link:hover {
             <input id="m-st-sl" type="number" class="input input-sm mono" value="${c.slPct}" />
           </div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 10px;">
           <label style="font-size:12px;"><input id="m-st-en-be" type="checkbox" ${c.enBe ? 'checked' : ''} /> 盈利出本</label>
           <label style="font-size:12px;"><input id="m-st-en-tp" type="checkbox" ${c.enTp ? 'checked' : ''} /> 终极止盈</label>
           <label style="font-size:12px;"><input id="m-st-en-sl" type="checkbox" ${c.enSl ? 'checked' : ''} /> 跌破止损</label>
-          <label style="font-size:12px;"><input id="m-st-en-trail" type="checkbox" ${c.enTrail ? 'checked' : ''} /> 移动回撤止盈 <input id="m-st-trail" type="number" value="${c.trailPct}" style="width:42px;" class="input input-sm mono" />%</label>
+          <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;"><input id="m-st-en-trail" type="checkbox" ${c.enTrail ? 'checked' : ''} /> 移动回撤止盈 <input id="m-st-trail" type="number" value="${c.trailPct}" style="width:58px;text-align:center;" class="input input-sm mono" />%</label>
         </div>
         <div class="form-grid" style="gap:10px;border-top:1px solid var(--border);padding-top:10px;">
           <div class="form-group">
@@ -5799,10 +5805,10 @@ a.explorer-link:hover {
             onClick: () => {
               item.customCfg = {
                 dipPct: Math.abs(Number($('m-st-dip').value) || 30),
-                buyBnb: ($('m-st-bnb').value || '0.01').trim(),
-                enDip2: $('m-st-en-dip2').checked,
-                dip2Pct: Math.abs(Number($('m-st-dip2').value) || 50),
-                buy2Bnb: ($('m-st-bnb2').value || '0.02').trim(),
+                buyBnb: ($('m-st-bnb').value || '0.008').trim(),
+                buyMaxBnb: ($('m-st-bnb-max').value || $('m-st-bnb').value || '0.015').trim(),
+                batches: Math.max(1, Math.min(10, parseInt($('m-st-batches').value, 10) || 1)),
+                batchStep: Math.max(1, Math.min(30, Number($('m-st-bstep').value) || 5)),
                 beProfit: Math.abs(Number($('m-st-be').value) || 100),
                 beSell: Math.min(100, Math.max(10, Number($('m-st-besell').value) || 50)),
                 tpProfit: Math.abs(Number($('m-st-tp').value) || 300),
@@ -5998,6 +6004,7 @@ a.explorer-link:hover {
             }
           }
         });
+        $('disperse-progress').style.width = '100%';
         toast('批量分发流程结束', 'success');
       } catch (err) {
         addLog(`批量分发异常: ${err.message}`, 'error');
@@ -6095,6 +6102,7 @@ a.explorer-link:hover {
             }
           }
         });
+        $('collect-progress').style.width = '100%';
         toast('批量归集流程结束', 'success');
       } catch (err) {
         addLog(`批量归集异常: ${err.message}`, 'error');
