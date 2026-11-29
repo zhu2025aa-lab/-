@@ -4782,7 +4782,7 @@ a.explorer-link:hover {
       if ($('nav-pos-count')) $('nav-pos-count').textContent = posState.items.length;
       if ($('pos-stat-count')) $('pos-stat-count').textContent = posState.items.length;
       const totalVal = posState.items.reduce((s, x) => s + (Number(x.valueUsd) || 0), 0);
-      if ($('pos-stat-value')) $('pos-stat-value').textContent = `${totalVal.toFixed(2)}`;
+      if ($('pos-stat-value')) $('pos-stat-value').textContent = `$${totalVal.toFixed(2)}`;
 
       const tbody = $('pos-table-body');
       if (!tbody) return;
@@ -4808,7 +4808,7 @@ a.explorer-link:hover {
             <strong>${(Number(p.totalBalance) || 0).toFixed(4)}</strong>
             <div style="font-size:10.5px;color:var(--text-muted);">${p.holdersCount || 0} 个钱包持有</div>
           </td>
-          <td class="mono" style="color:var(--success);font-weight:700;">${(Number(p.valueUsd) || 0).toFixed(2)}</td>
+          <td class="mono" style="color:var(--success);font-weight:700;">$${(Number(p.valueUsd) || 0).toFixed(2)}</td>
           <td style="text-align:right;white-space:nowrap;">
             <button class="btn btn-xs btn-pos-detail" data-i="${idx}">📊 明细</button>
             <button class="btn btn-xs btn-warning btn-pos-sell50" data-i="${idx}">卖 50%</button>
@@ -4948,9 +4948,9 @@ a.explorer-link:hover {
         }
         const sum = nonZero.reduce((s, x) => s + x.bal, 0);
         $('modal-body').innerHTML = `
-          <div class="alert alert-info" style="margin-bottom:10px;">共 ${nonZero.length} 个钱包持有 · 合计 <strong>${sum.toFixed(4)} ${esc(p.symbol)}</strong> · 估值 <strong>${(sum * unitUsd).toFixed(2)}</strong></div>
+          <div class="alert alert-info" style="margin-bottom:10px;">共 ${nonZero.length} 个钱包持有 · 合计 <strong>${sum.toFixed(4)} ${esc(p.symbol)}</strong> · 估值 <strong>$${(sum * unitUsd).toFixed(2)}</strong></div>
           <div class="table-wrap" style="max-height:280px;"><table><thead><tr><th>钱包</th><th>地址</th><th>持仓数量</th><th>估值($)</th></tr></thead><tbody>
-            ${nonZero.map(x => `<tr><td>${esc(x.w.label)}</td><td class="mono">${shortAddr(x.w.address)}</td><td class="mono">${esc(x.txt)}</td><td class="mono" style="color:var(--success);">${(x.bal * unitUsd).toFixed(2)}</td></tr>`).join('')}
+            ${nonZero.map(x => `<tr><td>${esc(x.w.label)}</td><td class="mono">${shortAddr(x.w.address)}</td><td class="mono">${esc(x.txt)}</td><td class="mono" style="color:var(--success);">$${(x.bal * unitUsd).toFixed(2)}</td></tr>`).join('')}
           </tbody></table></div>`;
       } catch (err) {
         $('modal-body').innerHTML = `<div class="alert alert-danger">查询失败: ${esc(err.message)}</div>`;
@@ -5884,7 +5884,7 @@ a.explorer-link:hover {
               <span class="mono" style="color:var(--text-muted);margin-left:5px;">${shortAddr(it.addr)}</span>
               <span class="mono" style="margin-left:7px;">${fmtUsdPrice(it.priceUsd)}</span>
               <span class="mono" style="color:var(--text-secondary);margin-left:5px;">${it.mc ? fmtMarketCap(it.mc) : ''}</span>
-              <span class="mono" style="color:var(--text-muted);margin-left:5px;">池${(it.liq / 1000).toFixed(1)}K</span>
+              <span class="mono" style="color:var(--text-muted);margin-left:5px;">池$${(it.liq / 1000).toFixed(1)}K</span>
               <span class="mono" style="color:${cColor};margin-left:5px;">5m:${it.c5 >= 0 ? '+' : ''}${it.c5.toFixed(1)}%</span>
               ${it.tx5 ? `<span class="mono" style="color:var(--text-muted);margin-left:5px;">(${it.tx5}笔/5m)</span>` : ''}
             </div>
@@ -6210,37 +6210,25 @@ a.explorer-link:hover {
 
     function fmtUsdPrice(usd) {
       if (!usd || !isFinite(usd) || usd <= 0) return '-';
-      if (usd >= 1) return '
-</body>
-</html>
- + usd.toFixed(2);
-      if (usd >= 0.01) return '
-</body>
-</html>
- + usd.toFixed(4);
-      if (usd >= 0.0001) return '
-</body>
-</html>
- + usd.toFixed(6).replace(/0+$/, '');
+      if (usd >= 1) return '$' + usd.toFixed(2);
+      if (usd >= 0.01) return '$' + usd.toFixed(4);
+      if (usd >= 0.0001) return '$' + usd.toFixed(6).replace(/0+$/, '');
       const fixed = usd.toFixed(14);
       const m = fixed.match(/^0\.(0+)(\d{1,4})/);
       if (m) {
         const zeros = m[1].length;
         const sig = m[2].replace(/0+$/, '') || m[2];
-        return `<script src="js/app.js"></script>.0${toSubscript(zeros)}${sig}`;
+        return `$0.0${toSubscript(zeros)}${sig}`;
       }
-      return '
-</body>
-</html>
- + usd.toFixed(8);
+      return '$' + usd.toFixed(8);
     }
 
     function fmtMarketCap(mc) {
       if (!mc || !isFinite(mc) || mc <= 0) return '';
-      if (mc >= 1e9) return `市值 ${(mc / 1e9).toFixed(2)}B`;
-      if (mc >= 1e6) return `市值 ${(mc / 1e6).toFixed(2)}M`;
-      if (mc >= 1e3) return `市值 ${(mc / 1e3).toFixed(1)}K`;
-      return `市值 ${mc.toFixed(0)}`;
+      if (mc >= 1e9) return `市值 $${(mc / 1e9).toFixed(2)}B`;
+      if (mc >= 1e6) return `市值 $${(mc / 1e6).toFixed(2)}M`;
+      if (mc >= 1e3) return `市值 $${(mc / 1e3).toFixed(1)}K`;
+      return `市值 $${mc.toFixed(0)}`;
     }
 
     function fmtPrice(p) {
@@ -6827,12 +6815,12 @@ a.explorer-link:hover {
             <td class="mono">#${i + 1}</td>
             <td>${esc(wallets[i].label)}</td>
             <td class="mono">${esc(r.tokenFormatted || '0')}</td>
-            <td class="mono" style="color:var(--success);">${valUsd.toFixed(2)}</td>
+            <td class="mono" style="color:var(--success);">$${valUsd.toFixed(2)}</td>
           </tr>`;
         }).join('');
         $('modal-body').innerHTML = `
           <div class="alert alert-info" style="margin-bottom:10px;">
-            合计持仓：<strong>${totalTok.toFixed(4)} ${esc(item.symbol)}</strong> · 估算总价值：<strong>${(totalTok * unitUsd).toFixed(2)}</strong>
+            合计持仓：<strong>${totalTok.toFixed(4)} ${esc(item.symbol)}</strong> · 估算总价值：<strong>$${(totalTok * unitUsd).toFixed(2)}</strong>
           </div>
           <div class="table-wrap" style="max-height:280px;">
             <table>
