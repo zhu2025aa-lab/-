@@ -6069,19 +6069,33 @@ a.explorer-link:hover {
 
         await fetchGoPlusSecurityBatch(items.map(it => it.addr));
         const minScore = Number($('hot-min-score')?.value ?? 60);
-        const scoredItems = items.map(it => {
+        const allScored = items.map(it => {
           const { score, smBuys, sec } = calcHotSmartScore(it, mcMinUsd, mcMaxUsd);
           return { ...it, score, smBuys, sec };
+        });
+        const scoredItems = allScored.filter(it => {
+          const s = it.sec;
+          if (!s || s.holderCount < 100 || s.isHoneypot || s.sellTaxPct > 15 || s.buyTaxPct > 15 || s.top10Pct > 70 || s.lowHolders) return false;
+          if (it.liq < liqMinUsd) return false;
+          return true;
         }).sort((a, b) => b.score - a.score);
+        const filteredOutCount = allScored.length - scoredItems.length;
+        if ($('hot-radar-status')) {
+          $('hot-radar-status').textContent = `🟢 已更新 ${timeStr} · 合规 ${scoredItems.length} 个（已隐藏 ${filteredOutCount} 个低持币/小池/风险币）${hotRadarState.running ? ` · ${hotRadarState.countdown}s 后刷新` : ''}`;
+        }
+        if (!scoredItems.length) {
+          listEl.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:8px;">本轮 ${allScored.length} 个热点均因持币&lt;100 / 池子&lt;$${(liqMinUsd / 1000).toFixed(0)}K / 控盘或貔貅风险已被直接过滤，10秒后自动刷新...</div>`;
+          return;
+        }
 
         listEl.innerHTML = scoredItems.map(it => {
           const addrLow = it.addr.toLowerCase();
           const isNew = !hotRadarState.seenTokens.has(addrLow);
           hotRadarState.seenTokens.add(addrLow);
-          const isRisky = it.sec && (it.sec.isHoneypot || it.sec.sellTaxPct > 15);
-          const matched = (!isRisky && it.score >= minScore && it.mc >= mcMinUsd && it.mc <= mcMaxUsd && it.liq >= liqMinUsd && it.c5 >= c5Min);
+          const isRisky = false;
+          const matched = (it.score >= minScore && it.mc >= mcMinUsd && it.mc <= mcMaxUsd && it.liq >= liqMinUsd && it.c5 >= c5Min);
           const cColor = it.c5 >= 0 ? 'var(--success)' : 'var(--danger)';
-          const scoreCls = isRisky ? 'tag-danger' : (it.score >= 80 ? 'tag-danger' : (it.score >= minScore ? 'tag-success' : 'tag-accent'));
+          const scoreCls = it.score >= 80 ? 'tag-danger' : (it.score >= minScore ? 'tag-success' : 'tag-accent');
 
           if (autoBuy && matched && !hotRadarState.autoBought.has(addrLow)) {
             hotRadarState.autoBought.add(addrLow);
