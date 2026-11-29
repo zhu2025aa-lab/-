@@ -3362,6 +3362,15 @@ a.explorer-link:hover {
 
       onStep({ index: i, wallet: w, status: 'sending', message: `[${routeTag}] ${side === 'buy' ? '查询买入报价...' : '检查持仓与授权...'}` });
 
+      const waitForSwapReceipt = async (tx) => {
+        onStep({ index: i, wallet: w, status: 'sending', txHash: tx.hash, message: `[${routeTag}] 已广播，等待链上确认...` });
+        const receipt = await tx.wait();
+        if (!receipt || receipt.status === 0) {
+          throw new Error('链上交易回滚失败 (Reverted)，未成交');
+        }
+        return receipt;
+      };
+
       const executeAttempt = async (attemptNo) => {
         if (side === 'buy') {
           const buyStr = amountMode === 'random'
@@ -3460,13 +3469,14 @@ a.explorer-link:hover {
                 minOut, v2Path, w.address, deadline, { ...txOverrides, value: amountIn }
               );
             }
+            await waitForSwapReceipt(tx);
             onStep({
               index: i,
               wallet: w,
               status: 'confirmed',
               amount: `${buyStr} ${inSymbol} -> ~${outFormatted} ${tokenSymbol}`,
               txHash: tx.hash,
-              message: `[${routeTag}] 已广播买入 ~${outFormatted} ${tokenSymbol}`
+              message: `[${routeTag}] 链上已确认买入 ~${outFormatted} ${tokenSymbol}`
             });
           }
         } else {
@@ -3562,13 +3572,14 @@ a.explorer-link:hover {
                 amountIn, minOut, v2Path, w.address, deadline, txOverrides
               );
             }
+            await waitForSwapReceipt(tx);
             onStep({
               index: i,
               wallet: w,
               status: 'confirmed',
               amount: `${inFormatted} ${tokenSymbol} -> ~${outFmt} ${outSymbol}`,
               txHash: tx.hash,
-              message: `[${routeTag}] 已广播卖出 ${inFormatted} ${tokenSymbol}`
+              message: `[${routeTag}] 链上已确认卖出 ${inFormatted} ${tokenSymbol}`
             });
           }
       }
