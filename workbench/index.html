@@ -1592,9 +1592,10 @@ a.explorer-link:hover {
                 <span>市值($K): <input id="hot-mc-min" type="number" value="10" class="input input-sm mono" style="width:52px;padding:2px 4px;text-align:center;" /> ~ <input id="hot-mc-max" type="number" value="500" class="input input-sm mono" style="width:58px;padding:2px 4px;text-align:center;" /></span>
                 <span>池子≥ <input id="hot-liq-min" type="number" value="5" class="input input-sm mono" style="width:46px;padding:2px 4px;text-align:center;" />K</span>
                 <span>5m涨≥ <input id="hot-c5-min" type="number" value="10" class="input input-sm mono" style="width:46px;padding:2px 4px;text-align:center;" />%</span>
+                <span>评分≥ <input id="hot-min-score" type="number" value="60" min="0" max="100" class="input input-sm mono" style="width:44px;padding:2px 4px;text-align:center;" />分</span>
                 <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;color:var(--warning);margin-left:auto;">
                   <input id="hot-auto-buy" type="checkbox" />
-                  <strong>🤖 达标自动实盘买入</strong>
+                  <strong>🤖 ≥阈值自动实盘买卖</strong>
                 </label>
               </div>
               <div id="bsc-hot-radar-list" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
@@ -5785,7 +5786,7 @@ a.explorer-link:hover {
           maxAmount: String(Math.max(cMin, cMax)),
           slippagePct: Number($('copy-slippage').value) || 15,
           gasPriceGwei: $('copy-gas-gwei').value.trim(),
-          concurrency: Math.min(5, wallets.length),
+          concurrency: 1,
           delayMinSec: 0,
           delayMaxSec: 0,
           dryRun,
@@ -5820,6 +5821,7 @@ a.explorer-link:hover {
               });
               saveStratItems();
               renderStratTable();
+              if (!stratState.running) $('btn-start-strat')?.click();
               addLog(`[热度→止盈联动] 已自动将 ${sym} 加入「抄底止盈」托管自动出本/止盈/止损`, 'success');
             }
           }
@@ -5828,6 +5830,47 @@ a.explorer-link:hover {
         addLog(`[热度买入失败] ${sym}: ${err.message}`, 'error');
         toast(`买入失败: ${err.message}`, 'error');
       }
+    }
+
+    function calcHotSmartScore(it, mcMinUsd, mcMaxUsd) {
+      let score = 0;
+      const addrLow = it.addr.toLowerCase();
+      const winMs = (Number($('copy-window-min')?.value) || 10) * 60000;
+      const now = Date.now();
+      const wMap = copyState.buyWindows?.[addrLow];
+      let smBuys = 0;
+      if (wMap instanceof Map) {
+        for (const ts of wMap.values()) {
+          if (now - ts <= winMs) smBuys++;
+        }
+      }
+      if (smBuys >= 3) score += 40;
+      else if (smBuys === 2) score += 30;
+      else if (smBuys === 1) score += 20;
+
+      const smSold = (copyState.signals || []).some(s => s.side === 'sell' && s.tokenAddress?.toLowerCase() === addrLow);
+      if (smSold) score -= 20;
+
+      if (it.liq >= 50000) score += 20;
+      else if (it.liq >= 20000) score += 16;
+      else if (it.liq >= 10000) score += 12;
+      else if (it.liq >= 5000) score += 8;
+      else if (it.liq > 0) score += 3;
+
+      if (it.mc >= mcMinUsd && it.mc <= mcMaxUsd) score += 15;
+      else if (it.mc > 0) score += 6;
+
+      if (it.c5 >= 20) score += 15;
+      else if (it.c5 >= 10) score += 12;
+      else if (it.c5 >= 3) score += 8;
+      else if (it.c5 >= 0) score += 4;
+
+      if (it.tx5 >= 100) score += 10;
+      else if (it.tx5 >= 40) score += 7;
+      else if (it.tx5 >= 15) score += 4;
+      else if (it.tx5 > 0) score += 1;
+
+      return { score: Math.max(0, Math.min(100, score)), smBuys };
     }
 
     async function fetchHotRadarOnce() {
@@ -5902,12 +5945,19 @@ a.explorer-link:hover {
           $('hot-radar-status').textContent = `🟢 已更新 ${timeStr}${hotRadarState.running ? ` · ${hotRadarState.countdown}s 后刷新` : ''}`;
         }
 
-        listEl.innerHTML = items.map(it => {
+        const minScore = Number($('hot-min-score')?.value ?? 60);
+        const scoredItems = items.map(it => {
+          const { score, smBuys } = calcHotSmartScore(it, mcMinUsd, mcMaxUsd);
+          return { ...it, score, smBuys };
+        }).sort((a, b) => b.score - a.score);
+
+        listEl.innerHTML = scoredItems.map(it => {
           const addrLow = it.addr.toLowerCase();
           const isNew = !hotRadarState.seenTokens.has(addrLow);
           hotRadarState.seenTokens.add(addrLow);
-          const matched = (it.mc >= mcMinUsd && it.mc <= mcMaxUsd && it.liq >= liqMinUsd && it.c5 >= c5Min);
+          const matched = (it.score >= minScore && it.mc >= mcMinUsd && it.mc <= mcMaxUsd && it.liq >= liqMinUsd && it.c5 >= c5Min);
           const cColor = it.c5 >= 0 ? 'var(--success)' : 'var(--danger)';
+          const scoreCls = it.score >= 80 ? 'tag-danger' : (it.score >= minScore ? 'tag-success' : 'tag-accent');
 
           if (autoBuy && matched && !hotRadarState.autoBought.has(addrLow)) {
             hotRadarState.autoBought.add(addrLow);
@@ -5916,6 +5966,8 @@ a.explorer-link:hover {
 
           return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;background:var(--bg-card);border:1px solid ${matched ? 'rgba(16,185,129,0.5)' : 'var(--border)'};border-radius:6px;font-size:12px;">
             <div>
+              <span class="tag ${scoreCls}" style="font-size:10px;margin-right:4px;">${it.score >= 80 ? '🔥' : (it.score >= minScore ? '⭐' : '')} ${it.score}分</span>
+              ${it.smBuys > 0 ? `<span class="tag tag-purple" style="font-size:10px;margin-right:4px;">🐋 聪明钱×${it.smBuys}</span>` : ''}
               ${isNew ? '<span class="tag tag-warning" style="font-size:10px;margin-right:4px;">NEW</span>' : ''}
               ${matched ? '<span class="tag tag-success" style="font-size:10px;margin-right:4px;">达标</span>' : ''}
               <strong>${esc(it.sym)}</strong>
