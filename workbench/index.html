@@ -1555,7 +1555,7 @@ a.explorer-link:hover {
                 <summary style="cursor:pointer;user-select:none;">⚙️ 更多设置（滑点 / 加速 Gas / 扫描间隔）</summary>
                 <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:var(--bg-root);border-radius:6px;border:1px solid var(--border);">
                   <span>滑点 <input id="copy-slippage" type="number" value="15" min="1" max="50" class="input input-sm mono" style="width:48px;padding:3px 5px;text-align:center;" />%</span>
-                  <span>Gas <input id="copy-gas-gwei" type="text" value="1" placeholder="自动" class="input input-sm mono" style="width:48px;padding:3px 5px;text-align:center;" /> Gwei</span>
+                  <span>Gas <input id="copy-gas-gwei" type="text" value="" placeholder="自动" class="input input-sm mono" style="width:48px;padding:3px 5px;text-align:center;" /> Gwei</span>
                   <span>间隔 <input id="copy-poll-sec" type="number" value="3" min="1" max="30" class="input input-sm mono" style="width:46px;padding:3px 5px;text-align:center;" /> 秒</span>
                 </div>
               </details>
@@ -1752,7 +1752,7 @@ a.explorer-link:hover {
                 <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:var(--bg-root);border-radius:6px;border:1px solid var(--border);">
                   <span>间隔 <input id="strat-poll-sec" type="number" value="5" min="2" max="60" class="input input-sm mono" style="width:46px;padding:3px 5px;text-align:center;" /> 秒</span>
                   <span>滑点 <input id="strat-slippage" type="number" value="15" min="1" max="50" class="input input-sm mono" style="width:46px;padding:3px 5px;text-align:center;" />%</span>
-                  <span>Gas <input id="strat-gas-gwei" type="text" value="1" placeholder="自动" class="input input-sm mono" style="width:46px;padding:3px 5px;text-align:center;" /> Gwei</span>
+                  <span>Gas <input id="strat-gas-gwei" type="text" value="" placeholder="自动" class="input input-sm mono" style="width:46px;padding:3px 5px;text-align:center;" /> Gwei</span>
                   <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
                     <input id="strat-en-trail" type="checkbox" />
                     <span>移动回撤 <input id="strat-trail-pct" type="number" value="20" min="5" max="80" class="input input-sm mono" style="width:42px;padding:2px 4px;text-align:center;" />%</span>
@@ -4788,6 +4788,13 @@ a.explorer-link:hover {
       }
       savePositions();
       renderPositionsTable();
+      if (state.wallets.length && !String(sourceLabel).includes('模拟') && !String(sourceLabel).includes('手动添加')) {
+        setTimeout(() => {
+          if (typeof refreshAllPositions === 'function' && !$('btn-pos-refresh')?.disabled) {
+            refreshAllPositions();
+          }
+        }, 1200);
+      }
     }
     window.recordBoughtPosition = recordBoughtPosition;
 
@@ -4912,7 +4919,7 @@ a.explorer-link:hover {
           side: 'sell',
           sellPercent: pct,
           slippagePct: Number($('swap-slippage')?.value) || 15,
-          gasPriceGwei: $('swap-gas-gwei')?.value.trim() || '1',
+          gasPriceGwei: $('swap-gas-gwei')?.value.trim() || '',
           concurrency: 5,
           delayMinSec: 0,
           delayMaxSec: 0,
