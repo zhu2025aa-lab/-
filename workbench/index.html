@@ -5578,7 +5578,16 @@ a.explorer-link:hover {
         }
       }
 
-      if (sig.side === 'buy') copyState.boughtTokens.add(sig.tokenAddress.toLowerCase());
+      if (sig.side === 'buy') {
+        const safety = await checkTokenBuySafety(sig.tokenAddress, sig.tokenSymbol);
+        if (!safety.ok) {
+          record.copyStatus = `🛡️ 已拦截 (${safety.reason})`;
+          addLog(`[🛡️ 跟单安全拦截] ${sig.tokenSymbol} (${shortAddr(sig.tokenAddress)}) ${safety.reason}，已跳过跟买！`, 'error');
+          renderCopySignals();
+          return;
+        }
+        copyState.boughtTokens.add(sig.tokenAddress.toLowerCase());
+      }
       addLog(`[跟单信号] ${record.targetLabel} ${sig.side === 'buy' ? '买入' : '卖出'} ${sig.tokenSymbol} (${shortAddr(sig.tokenAddress)}) -> 触发 ${wallets.length} 个钱包${dryRun ? '模拟' : '实盘'}跟单`, 'warn');
 
       let okCnt = 0, failCnt = 0;
@@ -5763,10 +5772,9 @@ a.explorer-link:hover {
     async function executeDirectHotBuy(tokenAddr, sym) {
       const wallets = getSelectedWallets();
       if (!wallets.length) return toast('请先勾选要买入的钱包', 'error');
-      await fetchGoPlusSecurityBatch([tokenAddr]);
-      const sec = tokenSecurityCache.get(tokenAddr.toLowerCase());
-      if (sec && (sec.isHoneypot || sec.sellTaxPct > 15)) {
-        addLog(`[🛡️ 貔貅拦截] ${sym} (${shortAddr(tokenAddr)}) 检测到貔貅或高卖出税 (${sec.sellTaxPct}%)，已自动拦截买入！`, 'error');
+      const safety = await checkTokenBuySafety(tokenAddr, sym);
+      if (!safety.ok) {
+        addLog(`[🛡️ 热度安全拦截] ${sym} (${shortAddr(tokenAddr)}) ${safety.reason}，已拦截买入！`, 'error');
         return;
       }
       const chain = getActiveChain();
@@ -5859,10 +5867,17 @@ a.explorer-link:hover {
             if (info) {
               const sellTaxPct = Math.round((Number(info.sell_tax) || 0) * 100);
               const buyTaxPct = Math.round((Number(info.buy_tax) || 0) * 100);
-              const isHoneypot = info.is_honeypot === '1' || info.cannot_sell_all === '1' || info.transfer_pausable === '1' || buyTaxPct > 15;
-              tokenSecurityCache.set(a, { isHoneypot, sellTaxPct, buyTaxPct, ts: now });
+              const holderCount = Number(info.holder_count) || 0;
+              let top10Pct = 0;
+              if (Array.isArray(info.holders)) {
+                const rawTop = info.holders.slice(0, 10).reduce((acc, h) => acc + (h && !h.is_locked ? (Number(h.percent) || 0) : 0), 0);
+                top10Pct = Math.min(100, Math.round(rawTop * 100));
+              }
+              const lowHolders = holderCount > 0 && holderCount < 100;
+              const isHoneypot = info.is_honeypot === '1' || info.cannot_sell_all === '1' || info.transfer_pausable === '1' || buyTaxPct > 15 || sellTaxPct > 15 || top10Pct > 70 || lowHolders;
+              tokenSecurityCache.set(a, { isHoneypot, sellTaxPct, buyTaxPct, top10Pct, holderCount, lowHolders, ts: now });
             } else {
-              tokenSecurityCache.set(a, { isHoneypot: false, sellTaxPct: 0, buyTaxPct: 0, ts: now });
+              tokenSecurityCache.set(a, { isHoneypot: false, sellTaxPct: 0, buyTaxPct: 0, top10Pct: 0, holderCount: 0, lowHolders: false, ts: now });
             }
           }
         } catch {
@@ -5916,6 +5931,33 @@ a.explorer-link:hover {
       else if (it.tx5 > 0) score += 1;
 
       return { score: Math.max(0, Math.min(100, score)), smBuys, sec };
+    }
+
+    async function checkTokenBuySafety(tokenAddr, sym) {
+      await fetchGoPlusSecurityBatch([tokenAddr]);
+      const sec = tokenSecurityCache.get(tokenAddr.toLowerCase());
+      if (sec && (sec.isHoneypot || sec.sellTaxPct > 15 || sec.buyTaxPct > 15 || sec.top10Pct > 70 || sec.lowHolders)) {
+        return { ok: false, reason: `风控拦截(持币:${sec.holderCount || '?'}人 · 税:${sec.buyTaxPct}/${sec.sellTaxPct}% · Top10:${sec.top10Pct}%)` };
+      }
+      const minLiqUsd = Math.max(10000, (Number($('hot-liq-min')?.value) || 20) * 1000);
+      const isFlap = tokenAddr.toLowerCase().endsWith('7777');
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 3000);
+        const res = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${tokenAddr}`, { signal: ctrl.signal }).then(r => r.json());
+        clearTimeout(t);
+        const bscPairs = (res?.pairs || []).filter(p => p.chainId === 'bsc');
+        const maxLiq = bscPairs.reduce((mx, p) => Math.max(mx, Number(p.liquidity?.usd) || 0), 0);
+        if (bscPairs.length > 0 && maxLiq < minLiqUsd) {
+          return { ok: false, reason: `池子流动性过低 ($${maxLiq.toFixed(0)} < $${minLiqUsd})` };
+        }
+        if (bscPairs.length === 0 && !isFlap) {
+          return { ok: false, reason: '未检测到有效 Dex 流动性池 (疑似空池)' };
+        }
+      } catch {
+        // Ignore DexScreener timeout
+      }
+      return { ok: true, reason: '' };
     }
 
     async function fetchHotRadarOnce() {
