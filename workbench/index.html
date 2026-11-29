@@ -3753,6 +3753,8 @@ a.explorer-link:hover {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const shortAddr = (a) => a ? `${a.slice(0, 6)}...${a.slice(-4)}` : '';
+  let cachedNativeUsd = { price: 0, ts: 0 };
+  const SUB_DIGITS = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
 
   function toast(msg, type = 'info') {
     const el = document.createElement('div');
@@ -6196,7 +6198,6 @@ a.explorer-link:hover {
       try { localStorage.setItem(STRAT_STORAGE_KEY, JSON.stringify(stratState.items)); } catch {}
     }
 
-    let cachedNativeUsd = { price: 0, ts: 0 };
     async function getNativeUsdPrice() {
       const now = Date.now();
       if (cachedNativeUsd.price > 0 && now - cachedNativeUsd.ts < 30000) return cachedNativeUsd.price;
@@ -6214,7 +6215,6 @@ a.explorer-link:hover {
       }
     }
 
-    const SUB_DIGITS = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
     function toSubscript(n) {
       return String(n).split('').map(d => SUB_DIGITS[Number(d)] || d).join('');
     }
