@@ -5936,8 +5936,28 @@ a.explorer-link:hover {
     async function checkTokenBuySafety(tokenAddr, sym) {
       await fetchGoPlusSecurityBatch([tokenAddr]);
       const sec = tokenSecurityCache.get(tokenAddr.toLowerCase());
-      if (sec && (sec.isHoneypot || sec.sellTaxPct > 15 || sec.buyTaxPct > 15 || sec.top10Pct > 70 || sec.lowHolders)) {
-        return { ok: false, reason: `风控拦截(持币:${sec.holderCount || '?'}人 · 税:${sec.buyTaxPct}/${sec.sellTaxPct}% · Top10:${sec.top10Pct}%)` };
+      if (!sec || sec.holderCount < 100) {
+        return { ok: false, reason: `未通过持币人数校验 (当前 ${sec?.holderCount ?? 0} 人 < 100)` };
+      }
+      if (sec.isHoneypot || sec.sellTaxPct > 15 || sec.buyTaxPct > 15 || sec.top10Pct > 70 || sec.lowHolders) {
+        return { ok: false, reason: `GoPlus风控拦截(持币:${sec.holderCount}人 · 税:${sec.buyTaxPct}/${sec.sellTaxPct}% · Top10:${sec.top10Pct}%)` };
+      }
+      // Second independent check: Honeypot.is real EVM buy/sell simulation
+      try {
+        const hpCtrl = new AbortController();
+        const hpT = setTimeout(() => hpCtrl.abort(), 3000);
+        const hp = await fetch(`https://api.honeypot.is/v2/IsHoneypot?address=${tokenAddr}&chainID=56`, { signal: hpCtrl.signal }).then(r => r.json());
+        clearTimeout(hpT);
+        if (hp?.honeypotResult?.isHoneypot) {
+          return { ok: false, reason: `Honeypot.is 实测为貔貅 (${hp.honeypotResult.honeypotReason || '无法卖出'})` };
+        }
+        const hpSellTax = Number(hp?.simulationResult?.sellTax) || 0;
+        const hpBuyTax = Number(hp?.simulationResult?.buyTax) || 0;
+        if (hpSellTax > 15 || hpBuyTax > 15) {
+          return { ok: false, reason: `Honeypot.is 实测高税 (买${hpBuyTax.toFixed(1)}% / 卖${hpSellTax.toFixed(1)}%)` };
+        }
+      } catch {
+        // Ignore Honeypot.is network timeout if GoPlus already passed
       }
       const minLiqUsd = Math.max(10000, (Number($('hot-liq-min')?.value) || 20) * 1000);
       const isFlap = tokenAddr.toLowerCase().endsWith('7777');
@@ -5955,7 +5975,7 @@ a.explorer-link:hover {
           return { ok: false, reason: '未检测到有效 Dex 流动性池 (疑似空池)' };
         }
       } catch {
-        // Ignore DexScreener timeout
+        if (!isFlap) return { ok: false, reason: '池子校验超时，安全起见跳过自动买入' };
       }
       return { ok: true, reason: '' };
     }
