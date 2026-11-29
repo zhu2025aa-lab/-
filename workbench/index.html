@@ -1555,7 +1555,7 @@ a.explorer-link:hover {
                 <summary style="cursor:pointer;user-select:none;">⚙️ 更多设置（滑点 / 加速 Gas / 扫描间隔）</summary>
                 <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:var(--bg-root);border-radius:6px;border:1px solid var(--border);">
                   <span>滑点 <input id="copy-slippage" type="number" value="15" min="1" max="50" class="input input-sm mono" style="width:48px;padding:3px 5px;text-align:center;" />%</span>
-                  <span>Gas <input id="copy-gas-gwei" type="text" value="3" placeholder="自动" class="input input-sm mono" style="width:48px;padding:3px 5px;text-align:center;" /> Gwei</span>
+                  <span>Gas <input id="copy-gas-gwei" type="text" value="1" placeholder="自动" class="input input-sm mono" style="width:48px;padding:3px 5px;text-align:center;" /> Gwei</span>
                   <span>间隔 <input id="copy-poll-sec" type="number" value="3" min="1" max="30" class="input input-sm mono" style="width:46px;padding:3px 5px;text-align:center;" /> 秒</span>
                 </div>
               </details>
@@ -1752,7 +1752,7 @@ a.explorer-link:hover {
                 <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:var(--bg-root);border-radius:6px;border:1px solid var(--border);">
                   <span>间隔 <input id="strat-poll-sec" type="number" value="5" min="2" max="60" class="input input-sm mono" style="width:46px;padding:3px 5px;text-align:center;" /> 秒</span>
                   <span>滑点 <input id="strat-slippage" type="number" value="15" min="1" max="50" class="input input-sm mono" style="width:46px;padding:3px 5px;text-align:center;" />%</span>
-                  <span>Gas <input id="strat-gas-gwei" type="text" value="3" placeholder="自动" class="input input-sm mono" style="width:46px;padding:3px 5px;text-align:center;" /> Gwei</span>
+                  <span>Gas <input id="strat-gas-gwei" type="text" value="1" placeholder="自动" class="input input-sm mono" style="width:46px;padding:3px 5px;text-align:center;" /> Gwei</span>
                   <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
                     <input id="strat-en-trail" type="checkbox" />
                     <span>移动回撤 <input id="strat-trail-pct" type="number" value="20" min="5" max="80" class="input input-sm mono" style="width:42px;padding:2px 4px;text-align:center;" />%</span>
@@ -3298,7 +3298,7 @@ a.explorer-link:hover {
     ]);
     const tokenDecimals = Number(tokenDecimalsRaw);
     const slippageBps = BigInt(Math.max(0, Math.min(9900, Math.round(Number(slippagePct || 0) * 100))));
-    const txOverrides = { gasLimit: 550000n };
+    const txOverrides = {};
     if (gasPriceGwei && Number(gasPriceGwei) > 0) {
       txOverrides.gasPrice = ethers.parseUnits(String(gasPriceGwei), 'gwei');
     } else {
@@ -3371,6 +3371,13 @@ a.explorer-link:hover {
         return receipt;
       };
 
+      const sendWithPreflight = async (method, args, overrides) => {
+        const est = await method.estimateGas(...args, overrides);
+        const safeGas = est * 130n / 100n;
+        const gasLimit = safeGas > 800000n ? 800000n : safeGas;
+        return method(...args, { ...overrides, gasLimit });
+      };
+
       const executeAttempt = async (attemptNo) => {
         if (side === 'buy') {
           const buyStr = amountMode === 'random'
@@ -3435,15 +3442,15 @@ a.explorer-link:hover {
           } else {
             let tx;
             if (resolvedRoute === 'flap') {
-              tx = await flapWriter.swapExactInput({
+              tx = await sendWithPreflight(flapWriter.swapExactInput, [{
                 inputToken: ethers.ZeroAddress,
                 outputToken: tokenAddr,
                 inputAmount: amountIn,
                 minOutputAmount: minOut,
                 permitData: '0x'
-              }, { ...txOverrides, value: amountIn });
+              }], { ...txOverrides, value: amountIn });
             } else if (resolvedRoute === 'v3_bnb') {
-              tx = await v3Router.exactInputSingle({
+              tx = await sendWithPreflight(v3Router.exactInputSingle, [{
                 tokenIn: wNative,
                 tokenOut: tokenAddr,
                 fee: resolvedV3Fee,
@@ -3452,7 +3459,7 @@ a.explorer-link:hover {
                 amountIn,
                 amountOutMinimum: minOut,
                 sqrtPriceLimitX96: 0n
-              }, { ...txOverrides, value: amountIn });
+              }], { ...txOverrides, value: amountIn });
             } else if (isUsdtIn) {
               const usdtContract = new ethers.Contract(usdtAddr, ERC20_ABI, signer);
               const allowance = await usdtContract.allowance(w.address, v2RouterAddr);
@@ -3461,12 +3468,16 @@ a.explorer-link:hover {
                 const appTx = await usdtContract.approve(v2RouterAddr, ethers.MaxUint256, txOverrides);
                 await appTx.wait();
               }
-              tx = await v2Router.swapExactTokensForTokensSupportingFeeOnTransferTokens(
-                amountIn, minOut, v2Path, w.address, deadline, txOverrides
+              tx = await sendWithPreflight(
+                v2Router.swapExactTokensForTokensSupportingFeeOnTransferTokens,
+                [amountIn, minOut, v2Path, w.address, deadline],
+                txOverrides
               );
             } else {
-              tx = await v2Router.swapExactETHForTokensSupportingFeeOnTransferTokens(
-                minOut, v2Path, w.address, deadline, { ...txOverrides, value: amountIn }
+              tx = await sendWithPreflight(
+                v2Router.swapExactETHForTokensSupportingFeeOnTransferTokens,
+                [minOut, v2Path, w.address, deadline],
+                { ...txOverrides, value: amountIn }
               );
             }
             await waitForSwapReceipt(tx);
@@ -3543,13 +3554,13 @@ a.explorer-link:hover {
             }
             let tx;
             if (resolvedRoute === 'flap') {
-              tx = await flapWriter.swapExactInput({
+              tx = await sendWithPreflight(flapWriter.swapExactInput, [{
                 inputToken: tokenAddr,
                 outputToken: ethers.ZeroAddress,
                 inputAmount: amountIn,
                 minOutputAmount: minOut,
                 permitData: '0x'
-              }, txOverrides);
+              }], txOverrides);
             } else if (resolvedRoute === 'v3_bnb') {
               const swapCall = v3Iface.encodeFunctionData('exactInputSingle', [{
                 tokenIn: tokenAddr,
@@ -3562,14 +3573,18 @@ a.explorer-link:hover {
                 sqrtPriceLimitX96: 0n
               }]);
               const unwrapCall = v3Iface.encodeFunctionData('unwrapWETH9', [minOut, w.address]);
-              tx = await v3Router['multicall(bytes[])']([swapCall, unwrapCall], txOverrides);
+              tx = await sendWithPreflight(v3Router['multicall(bytes[])'], [[swapCall, unwrapCall]], txOverrides);
             } else if (isUsdtOut) {
-              tx = await v2Router.swapExactTokensForTokensSupportingFeeOnTransferTokens(
-                amountIn, minOut, v2Path, w.address, deadline, txOverrides
+              tx = await sendWithPreflight(
+                v2Router.swapExactTokensForTokensSupportingFeeOnTransferTokens,
+                [amountIn, minOut, v2Path, w.address, deadline],
+                txOverrides
               );
             } else {
-              tx = await v2Router.swapExactTokensForETHSupportingFeeOnTransferTokens(
-                amountIn, minOut, v2Path, w.address, deadline, txOverrides
+              tx = await sendWithPreflight(
+                v2Router.swapExactTokensForETHSupportingFeeOnTransferTokens,
+                [amountIn, minOut, v2Path, w.address, deadline],
+                txOverrides
               );
             }
             await waitForSwapReceipt(tx);
@@ -4884,7 +4899,7 @@ a.explorer-link:hover {
       const chain = getActiveChain();
       if (!dryRun && !confirm(`即将真实卖出全部钱包中 ${pct}% 的 ${p.symbol} 持仓！确认继续？`)) return;
       toast(`开始${dryRun ? '模拟' : '实盘'}卖出 ${pct}% ${p.symbol}...`, 'info');
-      let ok = 0, fail = 0;
+      let ok = 0, fail = 0, failMsgs = [];
       try {
         await EvmEngine.executeBatchSwap({
           wallets,
@@ -4897,17 +4912,20 @@ a.explorer-link:hover {
           side: 'sell',
           sellPercent: pct,
           slippagePct: Number($('swap-slippage')?.value) || 15,
-          gasPriceGwei: $('swap-gas-gwei')?.value.trim() || '3',
+          gasPriceGwei: $('swap-gas-gwei')?.value.trim() || '1',
           concurrency: 5,
           delayMinSec: 0,
           delayMaxSec: 0,
           dryRun,
           onStep: (s) => {
             if (s.status === 'confirmed' || s.status === 'simulated') ok++;
-            if (s.status === 'failed') fail++;
+            if (s.status === 'failed') {
+              fail++;
+              if (failMsgs.length < 2 && s.message) failMsgs.push(`${s.wallet?.label || ''}: ${s.message}`);
+            }
           }
         });
-        addLog(`[我的持仓卖出] ${p.symbol} 卖${pct}% (${dryRun ? '模拟' : '实盘'}): 成功 ${ok} / 失败 ${fail}`, fail ? 'warn' : 'success');
+        addLog(`[我的持仓卖出] ${p.symbol} 卖${pct}% (${dryRun ? '模拟' : '实盘'}): 成功 ${ok} / 失败 ${fail}${failMsgs.length ? ' · ' + failMsgs[0] : ''}`, fail ? 'warn' : 'success');
         toast(`卖出完成：成功 ${ok} / 失败 ${fail}`, fail ? 'info' : 'success');
       } catch (err) {
         toast(`卖出失败: ${err.message}`, 'error');
@@ -6288,7 +6306,8 @@ a.explorer-link:hover {
           holding: '<span class="tag tag-success">🟢 已抄底持有</span>',
           principal_out: '<span class="tag tag-purple">🎯 已出本(利润持仓)</span>',
           tp_done: '<span class="tag tag-success">🏁 已止盈清仓</span>',
-          sl_done: '<span class="tag tag-danger">🛑 已止损离场</span>'
+          sl_done: '<span class="tag tag-danger">🛑 已止损离场</span>',
+          paused_err: '<span class="tag tag-danger">⏸️ 失败熔断暂停</span>'
         };
         return m[st] || `<span class="tag">${esc(st)}</span>`;
       };
@@ -6493,6 +6512,8 @@ a.explorer-link:hover {
         saveStratHistory();
         renderStratHistory();
         if (ok > 0) {
+          item.consecutiveFails = 0;
+          item.cooldownUntil = 0;
           if (action === 'buy' || action === 'buy2') {
             if (typeof recordBoughtPosition === 'function') {
               recordBoughtPosition(item.address, item.symbol, dryRun ? '抄底策略(模拟)' : '抄底策略', item.curPrice || 0);
@@ -6516,7 +6537,18 @@ a.explorer-link:hover {
           }
           saveStratItems();
           renderStratTable();
-    renderStratHistory();
+          renderStratHistory();
+        } else if (fail > 0) {
+          item.consecutiveFails = (item.consecutiveFails || 0) + 1;
+          item.cooldownUntil = Date.now() + 60000;
+          if (item.consecutiveFails >= 2) {
+            item.status = 'paused_err';
+            addLog(`[策略熔断暂停] ${item.symbol} 连续 ${item.consecutiveFails} 次执行全部失败，已自动暂停以防反复扣费！原因：${failReasons.join(' | ') || '未知'}`, 'error');
+          } else {
+            addLog(`[策略冷却] ${item.symbol} 本次全部失败，冷却 60 秒后最多再试 1 次`, 'warn');
+          }
+          saveStratItems();
+          renderStratTable();
         }
         addLog(`[策略完成] ${item.symbol} ${action}: 成功 ${ok} / 失败 ${fail}`, fail ? 'warn' : 'success');
       } catch (err) {
@@ -6550,7 +6582,8 @@ a.explorer-link:hover {
                 if (q.totalSupply > 0) posItem.totalSupply = q.totalSupply;
               }
 
-              if (executeTrades && stratState.running) {
+              const inCooldown = item.cooldownUntil && Date.now() < item.cooldownUntil;
+              if (executeTrades && stratState.running && !inCooldown && item.status !== 'paused_err') {
                 const batchesDone = item.batchesBought || 0;
                 const ddFromHigh = item.highPrice > 0 ? ((item.curPrice - item.highPrice) / item.highPrice * 100) : 0;
                 const nextBatchDrop = cfg.dipPct + batchesDone * cfg.batchStep;
