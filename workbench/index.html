@@ -3152,13 +3152,34 @@ a.explorer-link:hover {
             txHash: tx.hash,
             message: '合约交易已广播'
           });
-        }
+      }
+      };
+
+      try {
+        await executeAttempt(1);
       } catch (err) {
+        const msg1 = formatRpcError(err);
+        if (!dryRun && !msg1.includes('余额不足')) {
+          try {
+            onStep({ index: i, wallet: w, status: 'sending', message: `[${routeTag}] 波动重查报价重试中...` });
+            await sleep(650 + Math.floor(Math.random() * 450));
+            await executeAttempt(2);
+            return;
+          } catch (err2) {
+            onStep({
+              index: i,
+              wallet: w,
+              status: 'failed',
+              message: formatRpcError(err2)
+            });
+            return;
+          }
+        }
         onStep({
           index: i,
           wallet: w,
           status: 'failed',
-          message: formatRpcError(err)
+          message: msg1
         });
       }
 
@@ -3297,13 +3318,13 @@ a.explorer-link:hover {
     ]);
     const tokenDecimals = Number(tokenDecimalsRaw);
     const slippageBps = BigInt(Math.max(0, Math.min(9900, Math.round(Number(slippagePct || 0) * 100))));
-    const txOverrides = { gasLimit: 380000n };
+    const txOverrides = { gasLimit: 550000n };
     if (gasPriceGwei && Number(gasPriceGwei) > 0) {
       txOverrides.gasPrice = ethers.parseUnits(String(gasPriceGwei), 'gwei');
     } else {
       const feeData = await provider.getFeeData().catch(() => null);
       if (feeData && feeData.gasPrice) {
-        txOverrides.gasPrice = feeData.gasPrice * 115n / 100n; // +15% for fast inclusion
+        txOverrides.gasPrice = feeData.gasPrice * 120n / 100n; // +20% for fast inclusion
       }
     }
 
@@ -3361,7 +3382,7 @@ a.explorer-link:hover {
 
       onStep({ index: i, wallet: w, status: 'sending', message: `[${routeTag}] ${side === 'buy' ? '查询买入报价...' : '检查持仓与授权...'}` });
 
-      try {
+      const executeAttempt = async (attemptNo) => {
         if (side === 'buy') {
           const buyStr = amountMode === 'random'
             ? randomBetween(minAmount, maxAmount).toFixed(5)
@@ -3371,7 +3392,7 @@ a.explorer-link:hover {
           const amountIn = ethers.parseUnits(buyStr, isUsdtIn ? usdtDecimals : 18);
           if (amountIn <= 0n) throw new Error('买入金额必须大于 0');
 
-          if (!dryRun && !isUsdtIn) {
+          if (!dryRun && !isUsdtIn && attemptNo === 1) {
             const curBal = await provider.getBalance(w.address);
             const minNeed = amountIn + ethers.parseUnits('0.0005', 18);
             if (curBal < minNeed) {
@@ -3379,7 +3400,7 @@ a.explorer-link:hover {
             }
           }
 
-          let expectedOut = (amountMode === 'fixed' && cachedFixedBuyOut) ? cachedFixedBuyOut : null;
+          let expectedOut = ((dryRun || workerCount === 1) && attemptNo === 1 && amountMode === 'fixed' && cachedFixedBuyOut) ? cachedFixedBuyOut : null;
           let v2Path = resolvedRoute === 'v2_usdt'
             ? [usdtAddr, tokenAddr]
             : resolvedRoute === 'v2_bnb_usdt'
@@ -3570,13 +3591,34 @@ a.explorer-link:hover {
               message: `[${routeTag}] 已广播卖出 ${inFormatted} ${tokenSymbol}`
             });
           }
-        }
+      }
+      };
+
+      try {
+        await executeAttempt(1);
       } catch (err) {
+        const msg1 = formatRpcError(err);
+        if (!dryRun && !msg1.includes('余额不足')) {
+          try {
+            onStep({ index: i, wallet: w, status: 'sending', message: `[${routeTag}] 波动重查报价重试中...` });
+            await sleep(650 + Math.floor(Math.random() * 450));
+            await executeAttempt(2);
+            return;
+          } catch (err2) {
+            onStep({
+              index: i,
+              wallet: w,
+              status: 'failed',
+              message: formatRpcError(err2)
+            });
+            return;
+          }
+        }
         onStep({
           index: i,
           wallet: w,
           status: 'failed',
-          message: formatRpcError(err)
+          message: msg1
         });
       }
 
@@ -6006,7 +6048,7 @@ a.explorer-link:hover {
           <td>${actTag(h.action)}</td>
           <td class="mono">${esc(h.priceUsd || '-')}</td>
           <td class="mono">${esc(h.detail || '-')}</td>
-          <td>${h.dryRun ? '<span class="tag tag-warning">模拟</span>' : '<span class="tag tag-danger">实盘</span>'} <span style="font-size:12px;">成功 ${h.ok} / 失败 ${h.fail}</span></td>
+          <td>${h.dryRun ? '<span class="tag tag-warning">模拟</span>' : '<span class="tag tag-danger">实盘</span>'} <span style="font-size:12px;">成功 ${h.ok} / 失败 ${h.fail}</span>${h.failReason ? `<div style="font-size:10.5px;color:var(--danger);margin-top:2px;">${esc(h.failReason)}</div>` : ''}</td>
           <td class="mono">${h.firstTx && chain.explorer ? `<a class="explorer-link" href="${esc(chain.explorer)}/tx/${esc(h.firstTx)}" target="_blank">${shortAddr(h.firstTx)} ↗</a>` : '-'}</td>
         </tr>
       `).join('');
@@ -6414,7 +6456,7 @@ a.explorer-link:hover {
       playBeep(isBuy ? 660 : 990, 0.18);
       addLog(`[策略触发] ${item.symbol} -> ${isBuy ? `分批抄底 ${isRandAmt ? buyMin + '~' + buyMax : buyMin} BNB/钱包` : (action === 'principal_out' ? '盈利出本卖出 ' + sellPct + '%' : '止盈/止损清仓 100%')} (${dryRun ? '模拟' : '实盘'}) · ${wallets.length} 钱包`, 'warn');
 
-      let ok = 0, fail = 0, firstTx = '';
+      let ok = 0, fail = 0, firstTx = '', failReasons = [];
       try {
         await EvmEngine.executeBatchSwap({
           wallets,
@@ -6428,18 +6470,21 @@ a.explorer-link:hover {
           amountMode: isRandAmt ? 'random' : 'fixed',
           fixedAmount: String(buyMin),
           minAmount: String(buyMin),
-          maxAmount: String(buyMax),
+          maxAmount: String(Math.max(buyMin, buyMax)),
           sellPercent: sellPct,
-          slippagePct: Number($('strat-slippage').value) || 15,
+          slippagePct: Number($('strat-slippage').value) || 20,
           gasPriceGwei: $('strat-gas-gwei').value.trim(),
-          concurrency: Math.min(5, wallets.length),
+          concurrency: Math.min(3, wallets.length),
           delayMinSec: 0,
           delayMaxSec: 0,
           dryRun,
           onStep: (step) => {
             if (step.txHash && !firstTx) firstTx = step.txHash;
             if (step.status === 'confirmed' || step.status === 'simulated') ok++;
-            if (step.status === 'failed') fail++;
+            if (step.status === 'failed') {
+              fail++;
+              if (failReasons.length < 2) failReasons.push(`${step.wallet.label}: ${step.message}`);
+            }
           }
         });
         stratState.history.unshift({
@@ -6451,6 +6496,7 @@ a.explorer-link:hover {
           dryRun,
           ok,
           fail,
+          failReason: failReasons.join(' | '),
           firstTx
         });
         saveStratHistory();
