@@ -1457,6 +1457,23 @@ a.explorer-link:hover {
                     <span>🛡️ 单币仅跟买一次</span>
                   </label>
                 </div>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-top:6px;border-top:1px dashed var(--border);font-size:12px;color:var(--text-secondary);">
+                  <span>🔥 共振条件：至少</span>
+                  <select id="copy-min-wallets" class="select select-sm mono" style="width:64px;padding:2px 6px;">
+                    <option value="1" selected>1 个</option>
+                    <option value="2">2 个</option>
+                    <option value="3">3 个</option>
+                    <option value="5">5 个</option>
+                  </select>
+                  <span>不同聪明钱在</span>
+                  <select id="copy-window-min" class="select select-sm mono" style="width:74px;padding:2px 6px;">
+                    <option value="5" selected>5 分钟</option>
+                    <option value="10">10 分钟</option>
+                    <option value="15">15 分钟</option>
+                    <option value="30">30 分钟</option>
+                  </select>
+                  <span>内买入同一币才触发跟买</span>
+                </div>
               </div>
 
               <!-- Block B: Follow Sell & Auto-Link to TP/SL -->
@@ -1495,7 +1512,15 @@ a.explorer-link:hover {
               <strong style="font-size:13.5px;">📡 实时捕获信号 & 跟单记录</strong>
               <span id="copy-signal-count" class="tag">0 条信号</span>
               <div class="toolbar-spacer"></div>
+              <button id="btn-scan-bsc-hot" class="btn btn-primary btn-xs">🔥 扫描 BSC 热门 Meme 信号</button>
               <button id="btn-clear-copy-signals" class="btn btn-xs">清空记录</button>
+            </div>
+            <div id="bsc-hot-radar-box" class="hidden" style="margin-bottom:12px;padding:10px;background:var(--bg-root);border:1px solid var(--border);border-radius:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <strong style="font-size:12.5px;color:var(--warning);">🔥 BSC 热门异动 Meme 币（实时拉取，可一键去买卖或加入抄底监控）</strong>
+                <button id="btn-close-hot-radar" class="btn btn-ghost btn-xs">收起 ✕</button>
+              </div>
+              <div id="bsc-hot-radar-list" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;"></div>
             </div>
             <div class="table-wrap">
               <table>
@@ -5010,6 +5035,7 @@ a.explorer-link:hover {
       timer: null,
       lastBlock: 0,
       boughtTokens: new Set(),
+      buyWindows: {}, // tokenAddrLower -> Map<smartWalletLower, timestampMs>
       signals: []
     };
 
@@ -5148,6 +5174,32 @@ a.explorer-link:hover {
         return;
       }
 
+      // Consensus check: require N distinct smart-money wallets buying within X minutes
+      if (sig.side === 'buy') {
+        const minWallets = Math.max(1, parseInt($('copy-min-wallets')?.value, 10) || 1);
+        const windowMin = Math.max(1, parseInt($('copy-window-min')?.value, 10) || 5);
+        const windowMs = windowMin * 60 * 1000;
+        const now = Date.now();
+        const tKey = sig.tokenAddress.toLowerCase();
+        if (!copyState.buyWindows[tKey]) copyState.buyWindows[tKey] = new Map();
+        const wMap = copyState.buyWindows[tKey];
+        // Prune expired timestamps outside the sliding window
+        for (const [addr, ts] of wMap.entries()) {
+          if (now - ts > windowMs) wMap.delete(addr);
+        }
+        wMap.set(sig.targetAddress.toLowerCase(), now);
+
+        if (wMap.size < minWallets) {
+          record.copyStatus = `⏳ 等待共振 (${wMap.size}/${minWallets} 人 · ${windowMin}分钟内)`;
+          addLog(`[共振蓄力] ${sig.tokenSymbol} 在 ${windowMin} 分钟内已有 ${wMap.size}/${minWallets} 个聪明钱买入`, 'info');
+          renderCopySignals();
+          return;
+        }
+        if (minWallets > 1) {
+          addLog(`[🔥 共振达标] ${sig.tokenSymbol} 在 ${windowMin} 分钟内达到 ${wMap.size}/${minWallets} 个聪明钱同时买入！`, 'success');
+        }
+      }
+
       if (sig.side === 'buy') copyState.boughtTokens.add(sig.tokenAddress.toLowerCase());
       addLog(`[跟单信号] ${record.targetLabel} ${sig.side === 'buy' ? '买入' : '卖出'} ${sig.tokenSymbol} (${shortAddr(sig.tokenAddress)}) -> 触发 ${wallets.length} 个钱包${dryRun ? '模拟' : '实盘'}跟单`, 'warn');
 
@@ -5280,8 +5332,94 @@ a.explorer-link:hover {
     $('btn-clear-copy-signals').onclick = () => {
       copyState.signals = [];
       copyState.boughtTokens.clear();
+      copyState.buyWindows = {};
       renderCopySignals();
     };
+
+    // BSC Hot Meme Radar (via DexScreener public CORS API)
+    if ($('btn-close-hot-radar')) {
+      $('btn-close-hot-radar').onclick = () => $('bsc-hot-radar-box').classList.add('hidden');
+    }
+    if ($('btn-scan-bsc-hot')) {
+      $('btn-scan-bsc-hot').onclick = async () => {
+        const box = $('bsc-hot-radar-box');
+        const listEl = $('bsc-hot-radar-list');
+        box.classList.remove('hidden');
+        listEl.innerHTML = '<div style="font-size:12px;color:var(--text-muted);padding:8px;">正在从 DexScreener 拉取最新 BSC 热门异动 Meme 币...</div>';
+        try {
+          const [boostsRes, profilesRes] = await Promise.all([
+            fetch('https://api.dexscreener.com/token-boosts/latest/v1').then(r => r.json()).catch(() => []),
+            fetch('https://api.dexscreener.com/token-profiles/latest/v1').then(r => r.json()).catch(() => [])
+          ]);
+          const bscAddrs = [...new Set(
+            [...(Array.isArray(boostsRes) ? boostsRes : []), ...(Array.isArray(profilesRes) ? profilesRes : [])]
+              .filter(x => x && x.chainId === 'bsc' && x.tokenAddress)
+              .map(x => x.tokenAddress)
+          )].slice(0, 15);
+
+          if (!bscAddrs.length) {
+            listEl.innerHTML = '<div style="font-size:12px;color:var(--text-muted);padding:8px;">暂未抓到 BSC 新热币，请稍后再试</div>';
+            return;
+          }
+          const pairsData = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${bscAddrs.join(',')}`).then(r => r.json());
+          const byToken = new Map();
+          (pairsData.pairs || []).filter(p => p.chainId === 'bsc').forEach(p => {
+            const addr = p.baseToken?.address;
+            if (!addr) return;
+            const prev = byToken.get(addr);
+            if (!prev || (p.liquidity?.usd || 0) > (prev.liquidity?.usd || 0)) byToken.set(addr, p);
+          });
+          const topPairs = Array.from(byToken.values())
+            .sort((a, b) => (b.volume?.h24 || 0) - (a.volume?.h24 || 0))
+            .slice(0, 10);
+
+          if (!topPairs.length) {
+            listEl.innerHTML = '<div style="font-size:12px;color:var(--text-muted);padding:8px;">未获取到交易对详情</div>';
+            return;
+          }
+          listEl.innerHTML = topPairs.map(p => {
+            const addr = p.baseToken.address;
+            const sym = p.baseToken.symbol || 'TOKEN';
+            const priceUsd = Number(p.priceUsd) || 0;
+            const mc = p.marketCap || p.fdv || 0;
+            const c5 = p.priceChange?.m5 ?? 0;
+            const c1h = p.priceChange?.h1 ?? 0;
+            const cColor = c5 >= 0 ? 'var(--success)' : 'var(--danger)';
+            return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;font-size:12px;">
+              <div>
+                <strong>${esc(sym)}</strong>
+                <span class="mono" style="color:var(--text-muted);margin-left:6px;">${shortAddr(addr)}</span>
+                <span class="mono" style="margin-left:8px;">${fmtUsdPrice(priceUsd)}</span>
+                <span class="mono" style="color:var(--text-secondary);margin-left:6px;">${mc ? fmtMarketCap(mc) : ''}</span>
+                <span class="mono" style="color:${cColor};margin-left:6px;">5m: ${c5 >= 0 ? '+' : ''}${c5}%</span>
+                <span class="mono" style="color:var(--text-muted);margin-left:6px;">1h: ${c1h >= 0 ? '+' : ''}${c1h}%</span>
+              </div>
+              <div style="display:flex;gap:5px;white-space:nowrap;">
+                <button class="btn btn-xs btn-success btn-hot-buy" data-ca="${esc(addr)}">⚡ 去买卖</button>
+                <button class="btn btn-xs btn-primary btn-hot-watch" data-ca="${esc(addr)}">🤖 加抄底</button>
+              </div>
+            </div>`;
+          }).join('');
+          addLog(`🔥 BSC 热门雷达已拉取 ${topPairs.length} 个异动 Meme 币`, 'success');
+        } catch (err) {
+          listEl.innerHTML = `<div style="font-size:12px;color:var(--danger);padding:8px;">拉取失败: ${esc(err.message)}</div>`;
+        }
+      };
+
+      $('bsc-hot-radar-list').onclick = (e) => {
+        const buyBtn = e.target.closest('.btn-hot-buy');
+        const watchBtn = e.target.closest('.btn-hot-watch');
+        if (buyBtn) {
+          $('swap-token-address').value = buyBtn.dataset.ca;
+          document.querySelector('.nav-item[data-tab="swap"]').click();
+          runPoolDetection();
+        } else if (watchBtn) {
+          $('strat-add-ca').value = watchBtn.dataset.ca;
+          document.querySelector('.nav-item[data-tab="strategy"]').click();
+          $('btn-strat-add-token').click();
+        }
+      };
+    }
 
     // ==================== DIP-BUY & TAKE-PROFIT STRATEGY ENGINE ====================
     const STRAT_STORAGE_KEY = 'w30_dip_strategy_tokens_v1';
