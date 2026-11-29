@@ -1590,8 +1590,8 @@ a.explorer-link:hover {
                 </div>
               </div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);padding:8px;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;margin-bottom:8px;">
-                <span>市值($K): <input id="hot-mc-min" type="number" value="10" class="input input-sm mono" style="width:52px;padding:2px 4px;text-align:center;" /> ~ <input id="hot-mc-max" type="number" value="500" class="input input-sm mono" style="width:58px;padding:2px 4px;text-align:center;" /></span>
-                <span>池子≥ <input id="hot-liq-min" type="number" value="5" class="input input-sm mono" style="width:46px;padding:2px 4px;text-align:center;" />K</span>
+                <span>市值($K): <input id="hot-mc-min" type="number" value="30" class="input input-sm mono" style="width:52px;padding:2px 4px;text-align:center;" /> ~ <input id="hot-mc-max" type="number" value="500" class="input input-sm mono" style="width:58px;padding:2px 4px;text-align:center;" /></span>
+                <span>池子≥ <input id="hot-liq-min" type="number" value="20" class="input input-sm mono" style="width:46px;padding:2px 4px;text-align:center;" />K</span>
                 <span>5m涨≥ <input id="hot-c5-min" type="number" value="10" class="input input-sm mono" style="width:46px;padding:2px 4px;text-align:center;" />%</span>
                 <span>评分≥ <input id="hot-min-score" type="number" value="60" min="0" max="100" class="input input-sm mono" style="width:44px;padding:2px 4px;text-align:center;" />分</span>
                 <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;color:var(--warning);margin-left:auto;">
@@ -5859,7 +5859,7 @@ a.explorer-link:hover {
             if (info) {
               const sellTaxPct = Math.round((Number(info.sell_tax) || 0) * 100);
               const buyTaxPct = Math.round((Number(info.buy_tax) || 0) * 100);
-              const isHoneypot = info.is_honeypot === '1' || info.cannot_sell_all === '1';
+              const isHoneypot = info.is_honeypot === '1' || info.cannot_sell_all === '1' || info.transfer_pausable === '1' || buyTaxPct > 15;
               tokenSecurityCache.set(a, { isHoneypot, sellTaxPct, buyTaxPct, ts: now });
             } else {
               tokenSecurityCache.set(a, { isHoneypot: false, sellTaxPct: 0, buyTaxPct: 0, ts: now });
