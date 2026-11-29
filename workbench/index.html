@@ -1677,8 +1677,8 @@ a.explorer-link:hover {
                 <thead>
                   <tr>
                     <th>代币 / 路由</th>
-                    <th>监控高点 (BNB)</th>
-                    <th>当前价 (BNB)</th>
+                    <th>监控高点 ($ / 市值)</th>
+                    <th>当前价 ($ / 市值)</th>
                     <th>距高点回撤</th>
                     <th>抄底成本 / 浮盈</th>
                     <th>当前状态</th>
@@ -2475,6 +2475,7 @@ a.explorer-link:hover {
     'function name() view returns (string)',
     'function symbol() view returns (string)',
     'function decimals() view returns (uint8)',
+    'function totalSupply() view returns (uint256)',
     'function balanceOf(address owner) view returns (uint256)',
     'function allowance(address owner, address spender) view returns (uint256)',
     'function transfer(address to, uint256 value) returns (bool)',
@@ -5407,10 +5408,64 @@ a.explorer-link:hover {
       try { localStorage.setItem(STRAT_STORAGE_KEY, JSON.stringify(stratState.items)); } catch {}
     }
 
+    let cachedNativeUsd = { price: 0, ts: 0 };
+    async function getNativeUsdPrice() {
+      const now = Date.now();
+      if (cachedNativeUsd.price > 0 && now - cachedNativeUsd.ts < 30000) return cachedNativeUsd.price;
+      const chain = getActiveChain();
+      if (!chain.dexRouter || !chain.wrappedNative || !chain.usdtAddress) return 600;
+      try {
+        const provider = new ethers.JsonRpcProvider(chain.rpcUrl);
+        const v2 = new ethers.Contract(chain.dexRouter, EvmEngine.DEX_V2_ROUTER_ABI, provider);
+        const out = await v2.getAmountsOut(ethers.parseUnits('1', 18), [chain.wrappedNative, chain.usdtAddress]);
+        const usd = Number(ethers.formatUnits(out[1], chain.usdtDecimals || 18));
+        if (usd > 0) cachedNativeUsd = { price: usd, ts: now };
+        return usd || 600;
+      } catch {
+        return cachedNativeUsd.price || 600;
+      }
+    }
+
+    const SUB_DIGITS = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+    function toSubscript(n) {
+      return String(n).split('').map(d => SUB_DIGITS[Number(d)] || d).join('');
+    }
+
+    function fmtUsdPrice(usd) {
+      if (!usd || !isFinite(usd) || usd <= 0) return '-';
+      if (usd >= 1) return '$' + usd.toFixed(2);
+      if (usd >= 0.01) return '$' + usd.toFixed(4);
+      if (usd >= 0.0001) return '$' + usd.toFixed(6).replace(/0+$/, '');
+      const fixed = usd.toFixed(14);
+      const m = fixed.match(/^0\.(0+)(\d{1,4})/);
+      if (m) {
+        const zeros = m[1].length;
+        const sig = m[2].replace(/0+$/, '') || m[2];
+        return `$0.0${toSubscript(zeros)}${sig}`;
+      }
+      return '$' + usd.toFixed(8);
+    }
+
+    function fmtMarketCap(mc) {
+      if (!mc || !isFinite(mc) || mc <= 0) return '';
+      if (mc >= 1e9) return `市值 $${(mc / 1e9).toFixed(2)}B`;
+      if (mc >= 1e6) return `市值 $${(mc / 1e6).toFixed(2)}M`;
+      if (mc >= 1e3) return `市值 $${(mc / 1e3).toFixed(1)}K`;
+      return `市值 $${mc.toFixed(0)}`;
+    }
+
     function fmtPrice(p) {
       if (!p || !isFinite(p) || p <= 0) return '-';
-      if (p >= 0.001) return p.toFixed(6);
-      return p.toExponential(3);
+      const usdRate = cachedNativeUsd.price || 600;
+      return fmtUsdPrice(p * usdRate);
+    }
+
+    function fmtPriceWithMc(priceBnb, totalSupply) {
+      if (!priceBnb || !isFinite(priceBnb) || priceBnb <= 0) return '-';
+      const usdRate = cachedNativeUsd.price || 600;
+      const usd = priceBnb * usdRate;
+      const mcTxt = totalSupply > 0 ? `<div style="font-size:10.5px;color:var(--text-muted);">${fmtMarketCap(usd * totalSupply)}</div>` : '';
+      return `<strong>${fmtUsdPrice(usd)}</strong>${mcTxt}`;
     }
 
     function setStratLiveMode(isLive) {
@@ -5480,8 +5535,8 @@ a.explorer-link:hover {
             <div class="mono" style="font-size:11px;color:var(--text-muted);cursor:pointer;" onclick="navigator.clipboard.writeText('${esc(item.address)}')" title="点击复制 CA">${shortAddr(item.address)}</div>
             <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px;">${esc(ruleDigest)}</div>
           </td>
-          <td class="mono">${fmtPrice(item.highPrice)}</td>
-          <td class="mono">${fmtPrice(item.curPrice)}</td>
+          <td class="mono">${fmtPriceWithMc(item.highPrice, item.totalSupply)}</td>
+          <td class="mono">${fmtPriceWithMc(item.curPrice, item.totalSupply)}</td>
           <td class="mono" style="${ddColor}">${ddTxt}${nextHint}</td>
           <td class="mono">${pnlHtml}</td>
           <td>${statusBadge(item.status)}</td>
@@ -5499,19 +5554,30 @@ a.explorer-link:hover {
 
     async function quoteTokenPriceBnb(tokenAddr) {
       const chain = getActiveChain();
-      const res = await EvmEngine.detectBestSwapRoute({
-        rpcUrl: chain.rpcUrl,
-        chain,
-        routerAddress: chain.dexRouter,
-        tokenAddress: tokenAddr,
-        sampleNative: '0.01'
-      });
-      if (!res.best) return { symbol: res.token.symbol, decimals: res.token.decimals, priceBnb: 0, routeLabel: '无池子' };
+      const [res] = await Promise.all([
+        EvmEngine.detectBestSwapRoute({
+          rpcUrl: chain.rpcUrl,
+          chain,
+          routerAddress: chain.dexRouter,
+          tokenAddress: tokenAddr,
+          sampleNative: '0.01'
+        }),
+        getNativeUsdPrice()
+      ]);
+      let totalSupply = 0;
+      try {
+        const provider = new ethers.JsonRpcProvider(chain.rpcUrl);
+        const tc = new ethers.Contract(tokenAddr, EvmEngine.ERC20_ABI, provider);
+        const rawSup = await tc.totalSupply();
+        totalSupply = Number(ethers.formatUnits(rawSup, res.token.decimals));
+      } catch {}
+      if (!res.best) return { symbol: res.token.symbol, decimals: res.token.decimals, totalSupply, priceBnb: 0, routeLabel: '无池子' };
       const tokensPer001 = Number(ethers.formatUnits(res.best.outRaw, res.token.decimals));
       const priceBnb = tokensPer001 > 0 ? (0.01 / tokensPer001) : 0;
       return {
         symbol: res.token.symbol,
         decimals: res.token.decimals,
+        totalSupply,
         priceBnb,
         routeLabel: res.best.label
       };
@@ -5613,6 +5679,7 @@ a.explorer-link:hover {
           const cfg = getItemCfg(item);
           const q = await quoteTokenPriceBnb(item.address);
           if (q.symbol) item.symbol = q.symbol;
+          if (q.totalSupply > 0) item.totalSupply = q.totalSupply;
           item.routeLabel = q.routeLabel;
           if (q.priceBnb > 0) {
             item.curPrice = q.priceBnb;
@@ -5676,6 +5743,7 @@ a.explorer-link:hover {
           stratState.items.push({
             address: addr,
             symbol: q.symbol || 'TOKEN',
+            totalSupply: q.totalSupply || 0,
             routeLabel: q.routeLabel,
             highPrice: q.priceBnb,
             curPrice: q.priceBnb,
@@ -5728,6 +5796,9 @@ a.explorer-link:hover {
       const item = stratState.items[idx];
       if (!item) return;
       const c = getItemCfg(item);
+      const usdRate = cachedNativeUsd.price || 600;
+      const highUsdVal = item.highPrice > 0 ? (item.highPrice * usdRate).toFixed(10).replace(/0+$/, '').replace(/\.$/, '') : '';
+      const entryUsdVal = item.entryPrice > 0 ? (item.entryPrice * usdRate).toFixed(10).replace(/0+$/, '').replace(/\.$/, '') : '';
       openModal(
         `⚙️ 自定义策略参数 - ${item.symbol}`,
         `<div class="form-grid" style="gap:10px;">
@@ -5776,13 +5847,13 @@ a.explorer-link:hover {
         </div>
         <div class="form-grid" style="gap:10px;border-top:1px solid var(--border);padding-top:10px;">
           <div class="form-group">
-            <label class="form-label">手动指定监控高点基准价 (BNB)</label>
-            <input id="m-st-high" type="text" class="input input-sm mono" value="${item.highPrice || ''}" placeholder="用于计算回调%" />
+            <label class="form-label">手动指定监控高点基准价 (美元 $)</label>
+            <input id="m-st-high" type="text" class="input input-sm mono" value="${highUsdVal}" placeholder="如 0.00035" />
           </div>
           <div class="form-group">
-            <label class="form-label">已有持仓成本价 (BNB)</label>
+            <label class="form-label">已有持仓成本价 (美元 $)</label>
             <div style="display:flex;gap:6px;">
-              <input id="m-st-entry" type="text" class="input input-sm mono" style="flex:1;" value="${item.entryPrice || ''}" placeholder="留空等抄底" />
+              <input id="m-st-entry" type="text" class="input input-sm mono" style="flex:1;" value="${entryUsdVal}" placeholder="留空等抄底" />
               <button id="m-st-use-cur" class="btn btn-xs">用现价</button>
             </div>
           </div>
@@ -5819,12 +5890,12 @@ a.explorer-link:hover {
                 enSl: $('m-st-en-sl').checked,
                 enTrail: $('m-st-en-trail').checked
               };
-              const manualHigh = Number($('m-st-high').value);
-              if (manualHigh > 0) item.highPrice = manualHigh;
-              const manualEntry = Number($('m-st-entry').value);
-              if (manualEntry > 0) {
-                item.entryPrice = manualEntry;
-                item.peakAfterEntry = Math.max(manualEntry, item.curPrice || manualEntry);
+              const manualHighUsd = Number($('m-st-high').value);
+              if (manualHighUsd > 0) item.highPrice = manualHighUsd / usdRate;
+              const manualEntryUsd = Number($('m-st-entry').value);
+              if (manualEntryUsd > 0) {
+                item.entryPrice = manualEntryUsd / usdRate;
+                item.peakAfterEntry = Math.max(item.entryPrice, item.curPrice || item.entryPrice);
                 if (item.status === 'watching') item.status = 'holding';
               }
               saveStratItems();
@@ -5836,7 +5907,7 @@ a.explorer-link:hover {
         ]
       );
       $('m-st-use-cur').onclick = () => {
-        if (item.curPrice > 0) $('m-st-entry').value = item.curPrice;
+        if (item.curPrice > 0) $('m-st-entry').value = (item.curPrice * usdRate).toFixed(10).replace(/0+$/, '').replace(/\.$/, '');
       };
     }
 
