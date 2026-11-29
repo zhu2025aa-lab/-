@@ -1102,12 +1102,13 @@ a.explorer-link:hover {
             </div>
             <div class="stat-card">
               <div class="stat-label">当前卖出模式</div>
-              <div style="display:flex;gap:6px;margin-top:6px;">
-                <button id="btn-pos-mode-dry" class="btn btn-warning btn-xs">🟡 模拟卖</button>
-                <button id="btn-pos-mode-live" class="btn btn-xs">🔴 实盘卖</button>
-                <input id="pos-dryrun" type="checkbox" checked class="hidden" />
+              <div style="margin-top:6px;">
+                <span class="tag tag-danger">🔴 实盘直接卖出</span>
+                <button id="btn-pos-mode-dry" class="hidden"></button>
+                <button id="btn-pos-mode-live" class="hidden"></button>
+                <input id="pos-dryrun" type="checkbox" class="hidden" />
               </div>
-              <div class="stat-sub" id="pos-mode-hint">当前模拟模式，切换实盘后点击即真实卖出</div>
+              <div class="stat-sub" id="pos-mode-hint">点击「卖50% / 全卖」将真实上链成交</div>
             </div>
           </div>
 
@@ -1238,15 +1239,15 @@ a.explorer-link:hover {
         <!-- TAB 2.5: BATCH SWAP (CLEAN 2-COLUMN PRO TRADING PANEL) -->
         <section id="tab-swap" class="tab-panel hidden">
           <!-- Mode Switcher Banner -->
-          <div id="swap-mode-banner" class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(245,158,11,0.4);">
+          <div id="swap-mode-banner" class="card" style="padding:10px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(244,63,94,0.45);">
             <div style="display:flex;align-items:center;gap:10px;">
-              <span id="swap-mode-badge" class="tag tag-warning" style="font-size:12.5px;padding:4px 10px;">🟡 当前：模拟报价模式（不扣真实资金）</span>
+              <span id="swap-mode-badge" class="tag tag-danger" style="font-size:12.5px;padding:4px 10px;">🔴 BSC 主网实盘模式（直接上链成交）</span>
               <span style="font-size:12.5px;color:var(--text-secondary);">已选 <strong id="swap-target-count" style="color:var(--accent);">0</strong> 个钱包</span>
             </div>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <button id="btn-mode-dryrun" class="btn btn-warning btn-sm">🟡 模拟报价</button>
-              <button id="btn-mode-live" class="btn btn-sm">🔴 切换实盘交易</button>
-              <input id="swap-dryrun" type="checkbox" checked class="hidden" />
+            <div class="hidden">
+              <button id="btn-mode-dryrun"></button>
+              <button id="btn-mode-live"></button>
+              <input id="swap-dryrun" type="checkbox" />
             </div>
           </div>
 
@@ -1442,15 +1443,15 @@ a.explorer-link:hover {
         <!-- TAB 2.6: COPY TRADING (SMART MONEY MONITOR) -->
         <section id="tab-copytrade" class="tab-panel hidden">
           <!-- Mode & Status Banner -->
-          <div id="copy-mode-banner" class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(245,158,11,0.4);">
+          <div id="copy-mode-banner" class="card" style="padding:10px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(244,63,94,0.45);">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <span id="copy-mode-badge" class="tag tag-warning" style="font-size:12.5px;padding:4px 10px;">🟡 模拟跟单模式（仅捕捉信号+模拟报价，不扣钱）</span>
+              <span id="copy-mode-badge" class="tag tag-danger" style="font-size:12.5px;padding:4px 10px;">🔴 实盘自动跟单模式（捕获信号即真实上链）</span>
               <span style="font-size:12.5px;color:var(--text-secondary);">跟单钱包：<strong id="copy-wallet-count" style="color:var(--accent);">0</strong> 个 · 扫描区块：<span id="copy-last-block" class="mono">-</span></span>
             </div>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <button id="btn-copy-mode-dry" class="btn btn-warning btn-sm">🟡 模拟跟单</button>
-              <button id="btn-copy-mode-live" class="btn btn-sm">🔴 实盘自动跟单</button>
-              <input id="copy-dryrun" type="checkbox" checked class="hidden" />
+            <div class="hidden">
+              <button id="btn-copy-mode-dry"></button>
+              <button id="btn-copy-mode-live"></button>
+              <input id="copy-dryrun" type="checkbox" />
             </div>
           </div>
 
@@ -1593,7 +1594,7 @@ a.explorer-link:hover {
                 <span>5m涨≥ <input id="hot-c5-min" type="number" value="10" class="input input-sm mono" style="width:46px;padding:2px 4px;text-align:center;" />%</span>
                 <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;color:var(--warning);margin-left:auto;">
                   <input id="hot-auto-buy" type="checkbox" />
-                  <strong>🤖 达标自动买入（遵循上方模拟/实盘模式）</strong>
+                  <strong>🤖 达标自动实盘买入</strong>
                 </label>
               </div>
               <div id="bsc-hot-radar-list" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
@@ -1621,15 +1622,15 @@ a.explorer-link:hover {
         <!-- TAB 2.7: DIP-BUY & TAKE-PROFIT / PRINCIPAL-OUT STRATEGY -->
         <section id="tab-strategy" class="tab-panel hidden">
           <!-- Mode & Status Banner -->
-          <div id="strat-mode-banner" class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(245,158,11,0.4);">
+          <div id="strat-mode-banner" class="card" style="padding:10px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(244,63,94,0.45);">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <span id="strat-mode-badge" class="tag tag-warning" style="font-size:12.5px;padding:4px 10px;">🟡 模拟策略模式（只盯盘算价+模拟触发，不花真钱）</span>
+              <span id="strat-mode-badge" class="tag tag-danger" style="font-size:12.5px;padding:4px 10px;">🔴 实盘自动策略模式（达标自动上链抄底/出本/止盈）</span>
               <span style="font-size:12.5px;color:var(--text-secondary);">执行钱包：<strong id="strat-wallet-count" style="color:var(--accent);">0</strong> 个 · 监控标的：<strong id="strat-token-count">0</strong> 个</span>
             </div>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <button id="btn-strat-mode-dry" class="btn btn-warning btn-sm">🟡 模拟策略</button>
-              <button id="btn-strat-mode-live" class="btn btn-sm">🔴 实盘自动执行</button>
-              <input id="strat-dryrun" type="checkbox" checked class="hidden" />
+            <div class="hidden">
+              <button id="btn-strat-mode-dry"></button>
+              <button id="btn-strat-mode-live"></button>
+              <input id="strat-dryrun" type="checkbox" />
             </div>
           </div>
 
@@ -1825,15 +1826,15 @@ a.explorer-link:hover {
         <!-- TAB 3: BATCH DISPERSE (1 -> MANY) -->
         <section id="tab-disperse" class="tab-panel hidden">
           <!-- Mode Switcher Banner -->
-          <div id="disperse-mode-banner" class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(245,158,11,0.4);">
+          <div id="disperse-mode-banner" class="card" style="padding:10px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(244,63,94,0.45);">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <span id="disperse-mode-badge" class="tag tag-warning" style="font-size:12.5px;padding:4px 10px;">🟡 模拟分发模式（不扣真实资金）</span>
+              <span id="disperse-mode-badge" class="tag tag-danger" style="font-size:12.5px;padding:4px 10px;">🔴 实盘分发模式（真实链上转账）</span>
               <span style="font-size:12.5px;color:var(--text-secondary);">接收小号：<strong id="disperse-target-count" style="color:var(--accent);">0</strong> 个 · <span id="disperse-total-est">预计共需 0 BNB</span></span>
             </div>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <button id="btn-disp-mode-dry" class="btn btn-warning btn-sm">🟡 模拟分发</button>
-              <button id="btn-disp-mode-live" class="btn btn-sm">🔴 切换实盘分发</button>
-              <input id="disperse-dryrun" type="checkbox" checked class="hidden" />
+            <div class="hidden">
+              <button id="btn-disp-mode-dry"></button>
+              <button id="btn-disp-mode-live"></button>
+              <input id="disperse-dryrun" type="checkbox" />
             </div>
           </div>
 
@@ -1955,15 +1956,15 @@ a.explorer-link:hover {
 
         <!-- TAB 4: BATCH COLLECT (MANY -> 1) -->
         <section id="tab-collect" class="tab-panel hidden">
-          <div id="collect-mode-banner" class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(245,158,11,0.4);">
+          <div id="collect-mode-banner" class="card" style="padding:10px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(244,63,94,0.45);">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <span id="collect-mode-badge" class="tag tag-warning" style="font-size:12.5px;padding:4px 10px;">🟡 模拟归集模式（不扣真实资金）</span>
+              <span id="collect-mode-badge" class="tag tag-danger" style="font-size:12.5px;padding:4px 10px;">🔴 实盘归集模式（真实链上转账）</span>
               <span style="font-size:12.5px;color:var(--text-secondary);">待归集小号：<strong id="collect-source-count" style="color:var(--accent);">0</strong> 个</span>
             </div>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <button id="btn-col-mode-dry" class="btn btn-warning btn-sm">🟡 模拟归集</button>
-              <button id="btn-col-mode-live" class="btn btn-sm">🔴 切换实盘归集</button>
-              <input id="collect-dryrun" type="checkbox" checked class="hidden" />
+            <div class="hidden">
+              <button id="btn-col-mode-dry"></button>
+              <button id="btn-col-mode-live"></button>
+              <input id="collect-dryrun" type="checkbox" />
             </div>
           </div>
 
@@ -2295,7 +2296,7 @@ a.explorer-link:hover {
     </div>
   </div>
 
-<script>
+  <script>
 // Multi-chain EVM registry and ERC20 presets
 (function (global) {
   const DEFAULT_CHAINS = [
@@ -2460,7 +2461,7 @@ a.explorer-link:hover {
 })(window);
 
 </script>
-<script>
+  <script>
 // Local Encrypted Vault using Web Crypto API (PBKDF2-SHA256 + AES-256-GCM)
 (function (global) {
   const VAULT_STORAGE_KEY = 'evm_workbench_encrypted_vault_v1';
@@ -2597,7 +2598,7 @@ a.explorer-link:hover {
 })(window);
 
 </script>
-<script>
+  <script>
 // EVM Wallet & Batch Operations Engine (ethers.js v6)
 (function (global) {
   const ERC20_ABI = [
@@ -3718,7 +3719,7 @@ a.explorer-link:hover {
 })(window);
 
 </script>
-<script>
+  <script>
 // Main Workbench UI Controller
 (function () {
   const state = {
@@ -4781,7 +4782,7 @@ a.explorer-link:hover {
       if ($('nav-pos-count')) $('nav-pos-count').textContent = posState.items.length;
       if ($('pos-stat-count')) $('pos-stat-count').textContent = posState.items.length;
       const totalVal = posState.items.reduce((s, x) => s + (Number(x.valueUsd) || 0), 0);
-      if ($('pos-stat-value')) $('pos-stat-value').textContent = `$${totalVal.toFixed(2)}`;
+      if ($('pos-stat-value')) $('pos-stat-value').textContent = `${totalVal.toFixed(2)}`;
 
       const tbody = $('pos-table-body');
       if (!tbody) return;
@@ -4807,7 +4808,7 @@ a.explorer-link:hover {
             <strong>${(Number(p.totalBalance) || 0).toFixed(4)}</strong>
             <div style="font-size:10.5px;color:var(--text-muted);">${p.holdersCount || 0} 个钱包持有</div>
           </td>
-          <td class="mono" style="color:var(--success);font-weight:700;">$${(Number(p.valueUsd) || 0).toFixed(2)}</td>
+          <td class="mono" style="color:var(--success);font-weight:700;">${(Number(p.valueUsd) || 0).toFixed(2)}</td>
           <td style="text-align:right;white-space:nowrap;">
             <button class="btn btn-xs btn-pos-detail" data-i="${idx}">📊 明细</button>
             <button class="btn btn-xs btn-warning btn-pos-sell50" data-i="${idx}">卖 50%</button>
@@ -4947,9 +4948,9 @@ a.explorer-link:hover {
         }
         const sum = nonZero.reduce((s, x) => s + x.bal, 0);
         $('modal-body').innerHTML = `
-          <div class="alert alert-info" style="margin-bottom:10px;">共 ${nonZero.length} 个钱包持有 · 合计 <strong>${sum.toFixed(4)} ${esc(p.symbol)}</strong> · 估值 <strong>$${(sum * unitUsd).toFixed(2)}</strong></div>
+          <div class="alert alert-info" style="margin-bottom:10px;">共 ${nonZero.length} 个钱包持有 · 合计 <strong>${sum.toFixed(4)} ${esc(p.symbol)}</strong> · 估值 <strong>${(sum * unitUsd).toFixed(2)}</strong></div>
           <div class="table-wrap" style="max-height:280px;"><table><thead><tr><th>钱包</th><th>地址</th><th>持仓数量</th><th>估值($)</th></tr></thead><tbody>
-            ${nonZero.map(x => `<tr><td>${esc(x.w.label)}</td><td class="mono">${shortAddr(x.w.address)}</td><td class="mono">${esc(x.txt)}</td><td class="mono" style="color:var(--success);">$${(x.bal * unitUsd).toFixed(2)}</td></tr>`).join('')}
+            ${nonZero.map(x => `<tr><td>${esc(x.w.label)}</td><td class="mono">${shortAddr(x.w.address)}</td><td class="mono">${esc(x.txt)}</td><td class="mono" style="color:var(--success);">${(x.bal * unitUsd).toFixed(2)}</td></tr>`).join('')}
           </tbody></table></div>`;
       } catch (err) {
         $('modal-body').innerHTML = `<div class="alert alert-danger">查询失败: ${esc(err.message)}</div>`;
@@ -5883,7 +5884,7 @@ a.explorer-link:hover {
               <span class="mono" style="color:var(--text-muted);margin-left:5px;">${shortAddr(it.addr)}</span>
               <span class="mono" style="margin-left:7px;">${fmtUsdPrice(it.priceUsd)}</span>
               <span class="mono" style="color:var(--text-secondary);margin-left:5px;">${it.mc ? fmtMarketCap(it.mc) : ''}</span>
-              <span class="mono" style="color:var(--text-muted);margin-left:5px;">池$${(it.liq / 1000).toFixed(1)}K</span>
+              <span class="mono" style="color:var(--text-muted);margin-left:5px;">池${(it.liq / 1000).toFixed(1)}K</span>
               <span class="mono" style="color:${cColor};margin-left:5px;">5m:${it.c5 >= 0 ? '+' : ''}${it.c5.toFixed(1)}%</span>
               ${it.tx5 ? `<span class="mono" style="color:var(--text-muted);margin-left:5px;">(${it.tx5}笔/5m)</span>` : ''}
             </div>
@@ -6209,25 +6210,37 @@ a.explorer-link:hover {
 
     function fmtUsdPrice(usd) {
       if (!usd || !isFinite(usd) || usd <= 0) return '-';
-      if (usd >= 1) return '$' + usd.toFixed(2);
-      if (usd >= 0.01) return '$' + usd.toFixed(4);
-      if (usd >= 0.0001) return '$' + usd.toFixed(6).replace(/0+$/, '');
+      if (usd >= 1) return '
+</body>
+</html>
+ + usd.toFixed(2);
+      if (usd >= 0.01) return '
+</body>
+</html>
+ + usd.toFixed(4);
+      if (usd >= 0.0001) return '
+</body>
+</html>
+ + usd.toFixed(6).replace(/0+$/, '');
       const fixed = usd.toFixed(14);
       const m = fixed.match(/^0\.(0+)(\d{1,4})/);
       if (m) {
         const zeros = m[1].length;
         const sig = m[2].replace(/0+$/, '') || m[2];
-        return `$0.0${toSubscript(zeros)}${sig}`;
+        return `<script src="js/app.js"></script>.0${toSubscript(zeros)}${sig}`;
       }
-      return '$' + usd.toFixed(8);
+      return '
+</body>
+</html>
+ + usd.toFixed(8);
     }
 
     function fmtMarketCap(mc) {
       if (!mc || !isFinite(mc) || mc <= 0) return '';
-      if (mc >= 1e9) return `市值 $${(mc / 1e9).toFixed(2)}B`;
-      if (mc >= 1e6) return `市值 $${(mc / 1e6).toFixed(2)}M`;
-      if (mc >= 1e3) return `市值 $${(mc / 1e3).toFixed(1)}K`;
-      return `市值 $${mc.toFixed(0)}`;
+      if (mc >= 1e9) return `市值 ${(mc / 1e9).toFixed(2)}B`;
+      if (mc >= 1e6) return `市值 ${(mc / 1e6).toFixed(2)}M`;
+      if (mc >= 1e3) return `市值 ${(mc / 1e3).toFixed(1)}K`;
+      return `市值 ${mc.toFixed(0)}`;
     }
 
     function fmtPrice(p) {
@@ -6814,12 +6827,12 @@ a.explorer-link:hover {
             <td class="mono">#${i + 1}</td>
             <td>${esc(wallets[i].label)}</td>
             <td class="mono">${esc(r.tokenFormatted || '0')}</td>
-            <td class="mono" style="color:var(--success);">$${valUsd.toFixed(2)}</td>
+            <td class="mono" style="color:var(--success);">${valUsd.toFixed(2)}</td>
           </tr>`;
         }).join('');
         $('modal-body').innerHTML = `
           <div class="alert alert-info" style="margin-bottom:10px;">
-            合计持仓：<strong>${totalTok.toFixed(4)} ${esc(item.symbol)}</strong> · 估算总价值：<strong>$${(totalTok * unitUsd).toFixed(2)}</strong>
+            合计持仓：<strong>${totalTok.toFixed(4)} ${esc(item.symbol)}</strong> · 估算总价值：<strong>${(totalTok * unitUsd).toFixed(2)}</strong>
           </div>
           <div class="table-wrap" style="max-height:280px;">
             <table>
