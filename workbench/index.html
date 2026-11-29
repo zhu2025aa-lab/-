@@ -5546,6 +5546,12 @@ a.explorer-link:hover {
         renderCopySignals();
         return;
       }
+      if (sig.side === 'buy' && sig.timestamp && Date.now() - sig.timestamp > 120000) {
+        record.copyStatus = '⏱️ 信号已过期 (>2分钟)';
+        addLog(`[信号过期] ${sig.tokenSymbol} 买入信号已超 2 分钟有效期，跳过不追`, 'info');
+        renderCopySignals();
+        return;
+      }
       if (sig.side === 'buy' && onceOnly && copyState.boughtTokens.has(sig.tokenAddress.toLowerCase())) {
         record.copyStatus = '已跟买过该币，防重复跳过';
         renderCopySignals();
@@ -5764,7 +5770,8 @@ a.explorer-link:hover {
         const liq = Number(attr.reserve_in_usd) || 0;
         const c5 = Number(attr.price_change_percentage?.m5) || 0;
         const tx5 = (attr.transactions?.m5?.buys || 0) + (attr.transactions?.m5?.sells || 0);
-        tokens.push({ addr, sym, priceUsd, mc, liq, c5, tx5 });
+        const poolCreatedAt = attr.pool_created_at ? Date.parse(attr.pool_created_at) : 0;
+        tokens.push({ addr, sym, priceUsd, mc, liq, c5, tx5, poolCreatedAt });
       }
       return tokens;
     }
@@ -5967,12 +5974,26 @@ a.explorer-link:hover {
         const res = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${tokenAddr}`, { signal: ctrl.signal }).then(r => r.json());
         clearTimeout(t);
         const bscPairs = (res?.pairs || []).filter(p => p.chainId === 'bsc');
-        const maxLiq = bscPairs.reduce((mx, p) => Math.max(mx, Number(p.liquidity?.usd) || 0), 0);
+        const bestPair = bscPairs.sort((a, b) => (Number(b.liquidity?.usd) || 0) - (Number(a.liquidity?.usd) || 0))[0];
+        const maxLiq = Number(bestPair?.liquidity?.usd) || 0;
         if (bscPairs.length > 0 && maxLiq < minLiqUsd) {
           return { ok: false, reason: `池子流动性过低 ($${maxLiq.toFixed(0)} < $${minLiqUsd})` };
         }
         if (bscPairs.length === 0 && !isFlap) {
           return { ok: false, reason: '未检测到有效 Dex 流动性池 (疑似空池)' };
+        }
+        if (bestPair?.pairCreatedAt) {
+          const ageMin = (Date.now() - Number(bestPair.pairCreatedAt)) / 60000;
+          if (ageMin < 2) {
+            return { ok: false, reason: `开盘仅 ${ageMin.toFixed(1)} 分钟 (<2m 防极速撤池)` };
+          }
+          if (ageMin > 48 * 60) {
+            return { ok: false, reason: `池龄 ${(ageMin / 60).toFixed(1)} 小时 (>48h 老池)` };
+          }
+        }
+        const m5Chg = Number(bestPair?.priceChange?.m5) || 0;
+        if (m5Chg > 80) {
+          return { ok: false, reason: `防追高拦截 (5m涨幅 +${m5Chg.toFixed(1)}% > 80%)` };
         }
       } catch {
         if (!isFlap) return { ok: false, reason: '池子校验超时，安全起见跳过自动买入' };
@@ -6077,6 +6098,11 @@ a.explorer-link:hover {
           const s = it.sec;
           if (!s || s.holderCount < 100 || s.isHoneypot || s.sellTaxPct > 15 || s.buyTaxPct > 15 || s.top10Pct > 70 || s.lowHolders) return false;
           if (it.liq < liqMinUsd) return false;
+          if (it.poolCreatedAt) {
+            const ageMin = (Date.now() - it.poolCreatedAt) / 60000;
+            if (ageMin < 2 || ageMin > 48 * 60) return false;
+          }
+          if (it.c5 > 80) return false;
           return true;
         }).sort((a, b) => b.score - a.score);
         const filteredOutCount = allScored.length - scoredItems.length;
