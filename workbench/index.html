@@ -1576,6 +1576,7 @@ a.explorer-link:hover {
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                   <strong style="font-size:12.5px;color:var(--warning);">🔥 BSC 热门 Meme 实时雷达</strong>
                   <select id="hot-radar-feed" class="select select-sm" style="padding:2px 6px;font-size:11.5px;">
+                    <option value="all" selected>⚡ 综合热榜+新池 (推荐)</option>
                     <option value="trending">🔥 链上实时热榜 (Trending)</option>
                     <option value="new_pools">🆕 最新开盘池子 (New Pools)</option>
                     <option value="boosts">📣 DexScreener 推广热币</option>
@@ -5601,7 +5602,7 @@ a.explorer-link:hover {
           sellPercent: Number($('copy-sell-pct').value) || 100,
           slippagePct: Number($('copy-slippage').value) || 10,
           gasPriceGwei: $('copy-gas-gwei').value.trim(),
-          concurrency: Math.min(5, wallets.length),
+          concurrency: 1,
           delayMinSec: 0,
           delayMaxSec: 0,
           dryRun,
@@ -5879,7 +5880,7 @@ a.explorer-link:hover {
       const box = $('bsc-hot-radar-box');
       const listEl = $('bsc-hot-radar-list');
       box.classList.remove('hidden');
-      const feedMode = $('hot-radar-feed')?.value || 'trending';
+      const feedMode = $('hot-radar-feed')?.value || 'all';
       const mcMinUsd = (Number($('hot-mc-min')?.value) || 0) * 1000;
       const mcMaxUsd = (Number($('hot-mc-max')?.value) || 999999) * 1000;
       const liqMinUsd = (Number($('hot-liq-min')?.value) || 0) * 1000;
@@ -5890,12 +5891,27 @@ a.explorer-link:hover {
 
       try {
         let items = [];
-        if (feedMode === 'trending' || feedMode === 'new_pools') {
+        if (feedMode === 'all') {
+          const [trRes, npRes] = await Promise.allSettled([
+            fetch(`https://api.geckoterminal.com/api/v2/networks/bsc/trending_pools?page=1&_t=${Date.now()}`).then(r => r.json()),
+            fetch(`https://api.geckoterminal.com/api/v2/networks/bsc/new_pools?page=1&_t=${Date.now()}`).then(r => r.json())
+          ]);
+          const merged = [
+            ...(trRes.status === 'fulfilled' ? normalizeGeckoPools(trRes.value) : []),
+            ...(npRes.status === 'fulfilled' ? normalizeGeckoPools(npRes.value) : [])
+          ];
+          const seenAddr = new Set();
+          for (const it of merged) {
+            const k = it.addr.toLowerCase();
+            if (!seenAddr.has(k)) { seenAddr.add(k); items.push(it); }
+          }
+          items = items.slice(0, 25);
+        } else if (feedMode === 'trending' || feedMode === 'new_pools') {
           const endpoint = feedMode === 'new_pools'
             ? `https://api.geckoterminal.com/api/v2/networks/bsc/new_pools?page=1&_t=${Date.now()}`
             : `https://api.geckoterminal.com/api/v2/networks/bsc/trending_pools?page=1&_t=${Date.now()}`;
           const res = await fetch(endpoint).then(r => r.json());
-          items = normalizeGeckoPools(res).slice(0, 15);
+          items = normalizeGeckoPools(res).slice(0, 20);
         }
 
         // Fallback or explicit DexScreener Boosts mode
