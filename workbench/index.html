@@ -1570,14 +1570,20 @@ a.explorer-link:hover {
               <button id="btn-scan-bsc-hot" class="btn btn-primary btn-xs">🔥 扫描 BSC 热门 Meme 信号</button>
               <button id="btn-clear-copy-signals" class="btn btn-xs">清空记录</button>
             </div>
-            <div id="bsc-hot-radar-box" class="hidden" style="margin-bottom:12px;padding:12px;background:var(--bg-root);border:1px solid var(--border);border-left:3px solid var(--warning);border-radius:8px;">
+            <div id="bsc-hot-radar-box" style="margin-bottom:12px;padding:12px;background:var(--bg-root);border:1px solid var(--border);border-left:3px solid var(--warning);border-radius:8px;">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-                <div style="display:flex;align-items:center;gap:8px;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                   <strong style="font-size:12.5px;color:var(--warning);">🔥 BSC 热门 Meme 实时雷达</strong>
-                  <span id="hot-radar-status" style="font-size:11.5px;color:var(--text-muted);">未开启自动刷新</span>
+                  <select id="hot-radar-feed" class="select select-sm" style="padding:2px 6px;font-size:11.5px;">
+                    <option value="trending">🔥 链上实时热榜 (Trending)</option>
+                    <option value="new_pools">🆕 最新开盘池子 (New Pools)</option>
+                    <option value="boosts">📣 DexScreener 推广热币</option>
+                  </select>
+                  <span id="hot-radar-status" style="font-size:11.5px;color:var(--accent);">准备就绪</span>
                 </div>
                 <div style="display:flex;gap:6px;align-items:center;">
-                  <button id="btn-hot-auto-toggle" class="btn btn-success btn-xs">▶️ 开启15秒自动刷新</button>
+                  <button id="btn-hot-refresh-now" class="btn btn-primary btn-xs">🔄 立即刷新</button>
+                  <button id="btn-hot-auto-toggle" class="btn btn-success btn-xs">▶️ 开启10秒自动刷新</button>
                   <button id="btn-close-hot-radar" class="btn btn-ghost btn-xs">收起 ✕</button>
                 </div>
               </div>
@@ -5649,13 +5655,48 @@ a.explorer-link:hover {
       renderCopySignals();
     };
 
-    // BSC Hot Meme Radar (Real-time auto-refresh + Filter + Direct/Auto Buy)
+    // BSC Hot Meme Radar (GeckoTerminal Trending/New Pools + DexScreener Boosts, 10s Live Auto-Refresh)
+    const HOT_RADAR_IGNORED = new Set([
+      '0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c', // WBNB
+      '0x55d398326f99059ff775485246999027b3197955', // USDT
+      '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', // USDC
+      '0xe9e7cea3dedca5984780bafc599bd69add087d56', // BUSD
+      '0x2170ed0880ac9a755fd29b2688956bd959f933f8', // ETH
+      '0x7130d2a12b9bcbfae4f2634d864a1ee1ce3ead9c'  // BTCB
+    ]);
+
     const hotRadarState = {
       autoTimer: null,
+      countdown: 10,
       running: false,
+      busy: false,
       seenTokens: new Set(),
       autoBought: new Set()
     };
+
+    function normalizeGeckoPools(json) {
+      const data = Array.isArray(json?.data) ? json.data : [];
+      const tokens = [];
+      const seen = new Set();
+      for (const item of data) {
+        const attr = item.attributes || {};
+        const baseRel = item.relationships?.base_token?.data?.id || '';
+        const addr = baseRel.replace(/^bsc_/, '');
+        if (!addr || !addr.startsWith('0x') || addr.length !== 42) continue;
+        const low = addr.toLowerCase();
+        if (HOT_RADAR_IGNORED.has(low) || seen.has(low)) continue;
+        seen.add(low);
+        const rawName = attr.name || 'TOKEN / WBNB';
+        const sym = rawName.split('/')[0].trim();
+        const priceUsd = Number(attr.base_token_price_usd) || 0;
+        const mc = Number(attr.fdv_usd) || Number(attr.market_cap_usd) || 0;
+        const liq = Number(attr.reserve_in_usd) || 0;
+        const c5 = Number(attr.price_change_percentage?.m5) || 0;
+        const tx5 = (attr.transactions?.m5?.buys || 0) + (attr.transactions?.m5?.sells || 0);
+        tokens.push({ addr, sym, priceUsd, mc, liq, c5, tx5 });
+      }
+      return tokens;
+    }
 
     async function executeDirectHotBuy(tokenAddr, sym) {
       const wallets = getSelectedWallets();
@@ -5730,116 +5771,172 @@ a.explorer-link:hover {
     }
 
     async function fetchHotRadarOnce() {
+      if (hotRadarState.busy) return;
+      hotRadarState.busy = true;
       const box = $('bsc-hot-radar-box');
       const listEl = $('bsc-hot-radar-list');
       box.classList.remove('hidden');
+      const feedMode = $('hot-radar-feed')?.value || 'trending';
       const mcMinUsd = (Number($('hot-mc-min')?.value) || 0) * 1000;
       const mcMaxUsd = (Number($('hot-mc-max')?.value) || 999999) * 1000;
       const liqMinUsd = (Number($('hot-liq-min')?.value) || 0) * 1000;
       const c5Min = Number($('hot-c5-min')?.value) ?? -999;
       const autoBuy = Boolean($('hot-auto-buy')?.checked);
 
-      try {
-        const [boostsRes, profilesRes] = await Promise.all([
-          fetch('https://api.dexscreener.com/token-boosts/latest/v1').then(r => r.json()).catch(() => []),
-          fetch('https://api.dexscreener.com/token-profiles/latest/v1').then(r => r.json()).catch(() => [])
-        ]);
-        const bscAddrs = [...new Set(
-          [...(Array.isArray(boostsRes) ? boostsRes : []), ...(Array.isArray(profilesRes) ? profilesRes : [])]
-            .filter(x => x && x.chainId === 'bsc' && x.tokenAddress)
-            .map(x => x.tokenAddress)
-        )].slice(0, 20);
+      if ($('hot-radar-status')) $('hot-radar-status').textContent = '🔄 正在拉取链上最新热点...';
 
-        if (!bscAddrs.length) {
-          listEl.innerHTML = '<div style="font-size:12px;color:var(--text-muted);padding:8px;">暂未抓到 BSC 新热币，稍后自动重试...</div>';
+      try {
+        let items = [];
+        if (feedMode === 'trending' || feedMode === 'new_pools') {
+          const endpoint = feedMode === 'new_pools'
+            ? `https://api.geckoterminal.com/api/v2/networks/bsc/new_pools?page=1&_t=${Date.now()}`
+            : `https://api.geckoterminal.com/api/v2/networks/bsc/trending_pools?page=1&_t=${Date.now()}`;
+          const res = await fetch(endpoint).then(r => r.json());
+          items = normalizeGeckoPools(res).slice(0, 15);
+        }
+
+        // Fallback or explicit DexScreener Boosts mode
+        if (feedMode === 'boosts' || !items.length) {
+          const [boostsRes, profilesRes] = await Promise.all([
+            fetch(`https://api.dexscreener.com/token-boosts/latest/v1?_t=${Date.now()}`).then(r => r.json()).catch(() => []),
+            fetch(`https://api.dexscreener.com/token-profiles/latest/v1?_t=${Date.now()}`).then(r => r.json()).catch(() => [])
+          ]);
+          const bscAddrs = [...new Set(
+            [...(Array.isArray(boostsRes) ? boostsRes : []), ...(Array.isArray(profilesRes) ? profilesRes : [])]
+              .filter(x => x && x.chainId === 'bsc' && x.tokenAddress && !HOT_RADAR_IGNORED.has(x.tokenAddress.toLowerCase()))
+              .map(x => x.tokenAddress)
+          )].slice(0, 18);
+
+          if (bscAddrs.length) {
+            const pairsData = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${bscAddrs.join(',')}`).then(r => r.json());
+            const byToken = new Map();
+            (pairsData.pairs || []).filter(p => p.chainId === 'bsc').forEach(p => {
+              const addr = p.baseToken?.address;
+              if (!addr) return;
+              const prev = byToken.get(addr);
+              if (!prev || (p.liquidity?.usd || 0) > (prev.liquidity?.usd || 0)) byToken.set(addr, p);
+            });
+            items = Array.from(byToken.values())
+              .sort((a, b) => (b.volume?.m5 || b.volume?.h1 || 0) - (a.volume?.m5 || a.volume?.h1 || 0))
+              .slice(0, 15)
+              .map(p => ({
+                addr: p.baseToken.address,
+                sym: p.baseToken.symbol || 'TOKEN',
+                priceUsd: Number(p.priceUsd) || 0,
+                mc: p.marketCap || p.fdv || 0,
+                liq: p.liquidity?.usd || 0,
+                c5: p.priceChange?.m5 ?? 0,
+                tx5: (p.txns?.m5?.buys || 0) + (p.txns?.m5?.sells || 0)
+              }));
+          }
+        }
+
+        if (!items.length) {
+          listEl.innerHTML = '<div style="font-size:12px;color:var(--text-muted);padding:8px;">暂未抓到 BSC 热点数据，10秒后自动重试...</div>';
           return;
         }
-        const pairsData = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${bscAddrs.join(',')}`).then(r => r.json());
-        const byToken = new Map();
-        (pairsData.pairs || []).filter(p => p.chainId === 'bsc').forEach(p => {
-          const addr = p.baseToken?.address;
-          if (!addr) return;
-          const prev = byToken.get(addr);
-          if (!prev || (p.liquidity?.usd || 0) > (prev.liquidity?.usd || 0)) byToken.set(addr, p);
-        });
-        const topPairs = Array.from(byToken.values())
-          .sort((a, b) => (b.volume?.h24 || 0) - (a.volume?.h24 || 0))
-          .slice(0, 12);
 
+        const timeStr = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+        hotRadarState.lastTime = timeStr;
         if ($('hot-radar-status')) {
-          $('hot-radar-status').textContent = `最新更新：${new Date().toLocaleTimeString('zh-CN', { hour12: false })}${hotRadarState.running ? ' (每15秒自动刷新中)' : ''}`;
+          $('hot-radar-status').textContent = `🟢 已更新 ${timeStr}${hotRadarState.running ? ` · ${hotRadarState.countdown}s 后刷新` : ''}`;
         }
 
-        listEl.innerHTML = topPairs.map(p => {
-          const addr = p.baseToken.address;
-          const addrLow = addr.toLowerCase();
-          const sym = p.baseToken.symbol || 'TOKEN';
-          const priceUsd = Number(p.priceUsd) || 0;
-          const mc = p.marketCap || p.fdv || 0;
-          const liq = p.liquidity?.usd || 0;
-          const c5 = p.priceChange?.m5 ?? 0;
+        listEl.innerHTML = items.map(it => {
+          const addrLow = it.addr.toLowerCase();
           const isNew = !hotRadarState.seenTokens.has(addrLow);
           hotRadarState.seenTokens.add(addrLow);
-          const matched = (mc >= mcMinUsd && mc <= mcMaxUsd && liq >= liqMinUsd && c5 >= c5Min);
-          const cColor = c5 >= 0 ? 'var(--success)' : 'var(--danger)';
+          const matched = (it.mc >= mcMinUsd && it.mc <= mcMaxUsd && it.liq >= liqMinUsd && it.c5 >= c5Min);
+          const cColor = it.c5 >= 0 ? 'var(--success)' : 'var(--danger)';
 
           if (autoBuy && matched && !hotRadarState.autoBought.has(addrLow)) {
             hotRadarState.autoBought.add(addrLow);
-            executeDirectHotBuy(addr, sym);
+            executeDirectHotBuy(it.addr, it.sym);
           }
 
           return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;background:var(--bg-card);border:1px solid ${matched ? 'rgba(16,185,129,0.5)' : 'var(--border)'};border-radius:6px;font-size:12px;">
             <div>
               ${isNew ? '<span class="tag tag-warning" style="font-size:10px;margin-right:4px;">NEW</span>' : ''}
               ${matched ? '<span class="tag tag-success" style="font-size:10px;margin-right:4px;">达标</span>' : ''}
-              <strong>${esc(sym)}</strong>
-              <span class="mono" style="color:var(--text-muted);margin-left:5px;">${shortAddr(addr)}</span>
-              <span class="mono" style="margin-left:7px;">${fmtUsdPrice(priceUsd)}</span>
-              <span class="mono" style="color:var(--text-secondary);margin-left:5px;">${mc ? fmtMarketCap(mc) : ''}</span>
-              <span class="mono" style="color:var(--text-muted);margin-left:5px;">池$${(liq / 1000).toFixed(1)}K</span>
-              <span class="mono" style="color:${cColor};margin-left:5px;">5m:${c5 >= 0 ? '+' : ''}${c5}%</span>
+              <strong>${esc(it.sym)}</strong>
+              <span class="mono" style="color:var(--text-muted);margin-left:5px;">${shortAddr(it.addr)}</span>
+              <span class="mono" style="margin-left:7px;">${fmtUsdPrice(it.priceUsd)}</span>
+              <span class="mono" style="color:var(--text-secondary);margin-left:5px;">${it.mc ? fmtMarketCap(it.mc) : ''}</span>
+              <span class="mono" style="color:var(--text-muted);margin-left:5px;">池$${(it.liq / 1000).toFixed(1)}K</span>
+              <span class="mono" style="color:${cColor};margin-left:5px;">5m:${it.c5 >= 0 ? '+' : ''}${it.c5.toFixed(1)}%</span>
+              ${it.tx5 ? `<span class="mono" style="color:var(--text-muted);margin-left:5px;">(${it.tx5}笔/5m)</span>` : ''}
             </div>
             <div style="display:flex;gap:5px;white-space:nowrap;">
-              <button class="btn btn-xs btn-success btn-hot-direct-buy" data-ca="${esc(addr)}" data-sym="${esc(sym)}">⚡ 直接买</button>
-              <button class="btn btn-xs btn-primary btn-hot-watch" data-ca="${esc(addr)}">🤖 加抄底</button>
+              <button class="btn btn-xs btn-success btn-hot-direct-buy" data-ca="${esc(it.addr)}" data-sym="${esc(it.sym)}">⚡ 直接买</button>
+              <button class="btn btn-xs btn-primary btn-hot-watch" data-ca="${esc(it.addr)}">🤖 加抄底</button>
             </div>
           </div>`;
         }).join('');
       } catch (err) {
         listEl.innerHTML = `<div style="font-size:12px;color:var(--danger);padding:8px;">拉取失败: ${esc(err.message)}</div>`;
+      } finally {
+        hotRadarState.busy = false;
       }
+    }
+
+    function startHotRadarAuto() {
+      if (hotRadarState.autoTimer) clearInterval(hotRadarState.autoTimer);
+      hotRadarState.running = true;
+      hotRadarState.countdown = 10;
+      if ($('btn-hot-auto-toggle')) {
+        $('btn-hot-auto-toggle').className = 'btn btn-danger btn-xs';
+        $('btn-hot-auto-toggle').textContent = '⏹️ 停止自动刷新';
+      }
+      fetchHotRadarOnce();
+      hotRadarState.autoTimer = setInterval(() => {
+        if (!hotRadarState.running) return;
+        hotRadarState.countdown--;
+        if (hotRadarState.countdown <= 0) {
+          hotRadarState.countdown = 10;
+          fetchHotRadarOnce();
+        } else if ($('hot-radar-status') && hotRadarState.lastTime) {
+          $('hot-radar-status').textContent = `🟢 已更新 ${hotRadarState.lastTime} · ${hotRadarState.countdown}s 后刷新`;
+        }
+      }, 1000);
+    }
+
+    function stopHotRadarAuto() {
+      if (hotRadarState.autoTimer) { clearInterval(hotRadarState.autoTimer); hotRadarState.autoTimer = null; }
+      hotRadarState.running = false;
+      if ($('btn-hot-auto-toggle')) {
+        $('btn-hot-auto-toggle').className = 'btn btn-success btn-xs';
+        $('btn-hot-auto-toggle').textContent = '▶️ 开启10秒自动刷新';
+      }
+      if ($('hot-radar-status')) $('hot-radar-status').textContent = '已暂停自动刷新';
     }
 
     if ($('btn-close-hot-radar')) {
       $('btn-close-hot-radar').onclick = () => {
-        if (hotRadarState.autoTimer) { clearInterval(hotRadarState.autoTimer); hotRadarState.autoTimer = null; }
-        hotRadarState.running = false;
-        if ($('btn-hot-auto-toggle')) $('btn-hot-auto-toggle').textContent = '▶️ 开启15秒自动刷新';
+        stopHotRadarAuto();
         $('bsc-hot-radar-box').classList.add('hidden');
       };
     }
     if ($('btn-hot-auto-toggle')) {
       $('btn-hot-auto-toggle').onclick = () => {
-        if (hotRadarState.running) {
-          clearInterval(hotRadarState.autoTimer);
-          hotRadarState.autoTimer = null;
-          hotRadarState.running = false;
-          $('btn-hot-auto-toggle').className = 'btn btn-success btn-xs';
-          $('btn-hot-auto-toggle').textContent = '▶️ 开启15秒自动刷新';
-          $('hot-radar-status').textContent = '已停止自动刷新';
-        } else {
-          hotRadarState.running = true;
-          $('btn-hot-auto-toggle').className = 'btn btn-danger btn-xs';
-          $('btn-hot-auto-toggle').textContent = '⏹️ 停止自动刷新';
-          fetchHotRadarOnce();
-          hotRadarState.autoTimer = setInterval(fetchHotRadarOnce, 15000);
-        }
+        hotRadarState.running ? stopHotRadarAuto() : startHotRadarAuto();
+      };
+    }
+    if ($('btn-hot-refresh-now')) {
+      $('btn-hot-refresh-now').onclick = () => {
+        hotRadarState.countdown = 10;
+        fetchHotRadarOnce();
+      };
+    }
+    if ($('hot-radar-feed')) {
+      $('hot-radar-feed').onchange = () => {
+        hotRadarState.countdown = 10;
+        fetchHotRadarOnce();
       };
     }
     if ($('btn-scan-bsc-hot')) {
       $('btn-scan-bsc-hot').onclick = () => {
-        fetchHotRadarOnce();
-        if (!hotRadarState.running && $('btn-hot-auto-toggle')) $('btn-hot-auto-toggle').click();
+        $('bsc-hot-radar-box').classList.remove('hidden');
+        startHotRadarAuto();
       };
       $('bsc-hot-radar-list').onclick = (e) => {
         const directBuy = e.target.closest('.btn-hot-direct-buy');
@@ -5852,6 +5949,16 @@ a.explorer-link:hover {
           $('btn-strat-add-token').click();
         }
       };
+    }
+
+    // Auto-start 10s live hot radar when user clicks into Copy-Trading tab
+    const copyNavBtn = document.querySelector('.nav-item[data-tab="copytrade"]');
+    if (copyNavBtn) {
+      copyNavBtn.addEventListener('click', () => {
+        if (!$('bsc-hot-radar-box').classList.contains('hidden') && !hotRadarState.running) {
+          startHotRadarAuto();
+        }
+      });
     }
 
     // ==================== DIP-BUY & TAKE-PROFIT STRATEGY ENGINE ====================
