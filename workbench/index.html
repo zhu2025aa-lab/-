@@ -1525,8 +1525,8 @@ a.explorer-link:hover {
             <div class="card" style="margin-bottom:14px;">
               <div class="card-title" style="margin-bottom:8px;">1. 添加监控标的币 & 选择执行钱包</div>
               <div style="display:flex;gap:6px;margin-bottom:8px;">
-                <input id="strat-add-ca" type="text" class="input input-sm mono" style="flex:1;" placeholder="粘贴 BSC 代币合约地址 (CA: 0x...)" />
-                <button id="btn-strat-add-token" class="btn btn-primary btn-sm">➕ 添加监控</button>
+                <input id="strat-add-ca" type="text" class="input input-sm mono" style="flex:1;" placeholder="粘贴 1 个或多个 BSC 代币 CA（逗号/空格分隔）" />
+                <button id="btn-strat-add-token" class="btn btn-primary btn-sm">➕ 批量添加</button>
               </div>
               <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">
                 支持同时监控多个标的（自动兼容 Pancake V2 / V3 / Flap 内盘），启动后自动追踪最高价计算实时跌幅。
@@ -1558,16 +1558,33 @@ a.explorer-link:hover {
 
               <div class="form-grid-3" style="gap:10px;">
                 <div class="form-group">
-                  <label class="form-label">暴跌触发抄底 (%)</label>
-                  <input id="strat-dip-pct" type="number" value="35" min="5" max="90" class="input input-sm mono" title="距离监控最高价下跌达到此百分比时自动抄底" />
+                  <label class="form-label">1档回调抄底 (%)</label>
+                  <input id="strat-dip-pct" type="number" value="30" min="5" max="90" class="input input-sm mono" title="距离高点回调达到此%时自动买第1笔" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label">每钱包抄底金额 (BNB)</label>
+                  <label class="form-label">1档每钱包买 (BNB)</label>
                   <input id="strat-buy-bnb" type="text" value="0.01" class="input input-sm mono" />
                 </div>
                 <div class="form-group">
                   <label class="form-label">盯盘间隔 (秒)</label>
                   <input id="strat-poll-sec" type="number" value="5" min="2" max="60" class="input input-sm mono" />
+                </div>
+              </div>
+
+              <div class="form-grid-3" style="gap:10px;">
+                <div class="form-group">
+                  <label class="form-label"><input id="strat-en-dip2" type="checkbox" checked /> 2档补仓回调 (%)</label>
+                  <input id="strat-dip2-pct" type="number" value="50" min="10" max="95" class="input input-sm mono" title="继续回调到此%时自动补第2笔并重算均价" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">2档每钱包补 (BNB)</label>
+                  <input id="strat-buy2-bnb" type="text" value="0.02" class="input input-sm mono" />
+                </div>
+                <div class="form-group" style="justify-content:flex-end;">
+                  <label class="toggle-row" style="padding:6px 10px;cursor:pointer;">
+                    <input id="strat-en-sound" type="checkbox" checked />
+                    <span style="font-size:12px;">🔔 触发声音提醒</span>
+                  </label>
                 </div>
               </div>
 
@@ -5178,10 +5195,29 @@ a.explorer-link:hover {
       })()
     };
 
+    function playBeep(freq = 880, dur = 0.16) {
+      if (!$('strat-en-sound')?.checked) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, dur * 1000);
+      } catch {}
+    }
+
     function getGlobalStratCfg() {
       return {
-        dipPct: Math.abs(Number($('strat-dip-pct')?.value) || 35),
+        dipPct: Math.abs(Number($('strat-dip-pct')?.value) || 30),
         buyBnb: ($('strat-buy-bnb')?.value || '0.01').trim(),
+        enDip2: Boolean($('strat-en-dip2')?.checked),
+        dip2Pct: Math.abs(Number($('strat-dip2-pct')?.value) || 50),
+        buy2Bnb: ($('strat-buy2-bnb')?.value || '0.02').trim(),
         beProfit: Math.abs(Number($('strat-be-profit')?.value) || 100),
         beSell: Math.min(100, Math.max(10, Number($('strat-be-sell')?.value) || 50)),
         tpProfit: Math.abs(Number($('strat-tp-profit')?.value) || 300),
@@ -5205,6 +5241,9 @@ a.explorer-link:hover {
         const c = JSON.parse(raw);
         if (c.dipPct !== undefined) $('strat-dip-pct').value = c.dipPct;
         if (c.buyBnb !== undefined) $('strat-buy-bnb').value = c.buyBnb;
+        if (c.enDip2 !== undefined) $('strat-en-dip2').checked = c.enDip2;
+        if (c.dip2Pct !== undefined) $('strat-dip2-pct').value = c.dip2Pct;
+        if (c.buy2Bnb !== undefined) $('strat-buy2-bnb').value = c.buy2Bnb;
         if (c.beProfit !== undefined) $('strat-be-profit').value = c.beProfit;
         if (c.beSell !== undefined) $('strat-be-sell').value = c.beSell;
         if (c.tpProfit !== undefined) $('strat-tp-profit').value = c.tpProfit;
@@ -5218,7 +5257,7 @@ a.explorer-link:hover {
     }
     loadGlobalStratCfg();
 
-    ['strat-dip-pct', 'strat-buy-bnb', 'strat-be-profit', 'strat-be-sell', 'strat-tp-profit', 'strat-sl-pct', 'strat-trail-pct', 'strat-en-be', 'strat-en-tp', 'strat-en-sl', 'strat-en-trail'].forEach(id => {
+    ['strat-dip-pct', 'strat-buy-bnb', 'strat-en-dip2', 'strat-dip2-pct', 'strat-buy2-bnb', 'strat-be-profit', 'strat-be-sell', 'strat-tp-profit', 'strat-sl-pct', 'strat-trail-pct', 'strat-en-be', 'strat-en-tp', 'strat-en-sl', 'strat-en-trail'].forEach(id => {
       const el = $(id);
       if (el) {
         el.addEventListener('change', () => { saveGlobalStratCfg(); renderStratTable(); });
@@ -5307,17 +5346,25 @@ a.explorer-link:hover {
           const pColor = pnl >= 0 ? 'var(--success)' : 'var(--danger)';
           pnlHtml = `${fmtPrice(item.entryPrice)} <strong style="color:${pColor};">(${pnl >= 0 ? '+' : ''}${pnl.toFixed(1)}%)</strong>`;
         }
-        const ruleDigest = `跌${cfg.dipPct}%买${cfg.buyBnb} | 出本+${cfg.beProfit}%(卖${cfg.beSell}%) | 盈+${cfg.tpProfit}% | 损-${cfg.slPct}%${cfg.enTrail ? ` | 移动-${cfg.trailPct}%` : ''}`;
+        const ruleDigest = `1档跌${cfg.dipPct}%买${cfg.buyBnb}${cfg.enDip2 ? ` · 2档跌${cfg.dip2Pct}%补${cfg.buy2Bnb}` : ''} | 出本+${cfg.beProfit}%(卖${cfg.beSell}%) | 盈+${cfg.tpProfit}% | 损-${cfg.slPct}%`;
+        let nextHint = '';
+        if (item.status === 'watching' && item.highPrice > 0 && item.curPrice > 0) {
+          const remain = Math.max(0, cfg.dipPct + dd).toFixed(1);
+          nextHint = `<div style="font-size:10.5px;color:var(--accent);">距1档抄底还差 ${remain}%</div>`;
+        } else if (item.status === 'holding' && !item.dip2Done && cfg.enDip2 && item.highPrice > 0 && item.curPrice > 0) {
+          const remain2 = Math.max(0, cfg.dip2Pct + dd).toFixed(1);
+          nextHint = `<div style="font-size:10.5px;color:var(--warning);">1档已买 · 距2档补仓差 ${remain2}%</div>`;
+        }
 
         return `<tr>
           <td>
-            <strong>${esc(item.symbol || 'TOKEN')}</strong> <span class="tag" style="font-size:10.5px;">${esc(item.routeLabel || '自动')}</span>${item.customCfg ? ' <span class="tag tag-purple" style="font-size:10px;">独立参数</span>' : ''}
+            <strong>${esc(item.symbol || 'TOKEN')}</strong> <span class="tag" style="font-size:10.5px;">${esc(item.routeLabel || '自动')}</span>${item.customCfg ? ' <span class="tag tag-purple" style="font-size:10px;">独立参数</span>' : ''}${item.dip2Done ? ' <span class="tag tag-warning" style="font-size:10px;">已2档补仓</span>' : ''}
             <div class="mono" style="font-size:11px;color:var(--text-muted);cursor:pointer;" onclick="navigator.clipboard.writeText('${esc(item.address)}')" title="点击复制 CA">${shortAddr(item.address)}</div>
             <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px;">${esc(ruleDigest)}</div>
           </td>
           <td class="mono">${fmtPrice(item.highPrice)}</td>
           <td class="mono">${fmtPrice(item.curPrice)}</td>
-          <td class="mono" style="${ddColor}">${ddTxt}</td>
+          <td class="mono" style="${ddColor}">${ddTxt}${nextHint}</td>
           <td class="mono">${pnlHtml}</td>
           <td>${statusBadge(item.status)}</td>
           <td style="text-align:right;white-space:nowrap;">
@@ -5361,11 +5408,13 @@ a.explorer-link:hover {
       const chain = getActiveChain();
       const cfg = getItemCfg(item);
       const dryRun = $('strat-dryrun').checked;
-      const side = action === 'buy' ? 'buy' : 'sell';
+      const isBuy = action === 'buy' || action === 'buy2';
+      const side = isBuy ? 'buy' : 'sell';
       const sellPct = action === 'principal_out' ? cfg.beSell : 100;
-      const buyBnb = cfg.buyBnb || '0.01';
+      const buyBnb = action === 'buy2' ? (cfg.buy2Bnb || '0.02') : (cfg.buyBnb || '0.01');
 
-      addLog(`[策略触发] ${item.symbol} -> ${action === 'buy' ? '暴跌抄底买入 ' + buyBnb + ' BNB' : (action === 'principal_out' ? '盈利出本卖出 ' + sellPct + '%' : '止盈/止损清仓 100%')} (${dryRun ? '模拟' : '实盘'}) · ${wallets.length} 钱包`, 'warn');
+      playBeep(isBuy ? 660 : 990, 0.18);
+      addLog(`[策略触发] ${item.symbol} -> ${action === 'buy' ? '1档暴跌抄底 ' + buyBnb + ' BNB' : (action === 'buy2' ? '2档深跌补仓 ' + buyBnb + ' BNB' : (action === 'principal_out' ? '盈利出本卖出 ' + sellPct + '%' : '止盈/止损清仓 100%'))} (${dryRun ? '模拟' : '实盘'}) · ${wallets.length} 钱包`, 'warn');
 
       let ok = 0, fail = 0;
       try {
@@ -5394,8 +5443,22 @@ a.explorer-link:hover {
         });
         if (ok > 0) {
           if (action === 'buy') {
+            const bnb1 = Number(buyBnb) || 0.01;
             item.entryPrice = item.curPrice;
+            item.totalSpentBnb = bnb1;
+            item.estTokens = item.curPrice > 0 ? (bnb1 / item.curPrice) : 0;
             item.peakAfterEntry = item.curPrice;
+            item.dip2Done = false;
+            item.status = 'holding';
+          } else if (action === 'buy2') {
+            const bnb2 = Number(buyBnb) || 0.02;
+            const prevSpent = item.totalSpentBnb || (Number(cfg.buyBnb) || 0.01);
+            const prevTok = item.estTokens || (item.entryPrice > 0 ? prevSpent / item.entryPrice : 0);
+            const newTok = item.curPrice > 0 ? (bnb2 / item.curPrice) : 0;
+            item.totalSpentBnb = prevSpent + bnb2;
+            item.estTokens = prevTok + newTok;
+            if (item.estTokens > 0) item.entryPrice = item.totalSpentBnb / item.estTokens;
+            item.dip2Done = true;
             item.status = 'holding';
           } else if (action === 'principal_out') {
             item.status = 'principal_out';
@@ -5434,10 +5497,13 @@ a.explorer-link:hover {
               }
             } else if ((item.status === 'holding' || item.status === 'principal_out') && item.entryPrice > 0) {
               if (!item.peakAfterEntry || item.curPrice > item.peakAfterEntry) item.peakAfterEntry = item.curPrice;
+              const ddFromHigh = item.highPrice > 0 ? ((item.curPrice - item.highPrice) / item.highPrice * 100) : 0;
               const pnl = (item.curPrice - item.entryPrice) / item.entryPrice * 100;
               const trailDd = item.peakAfterEntry > 0 ? ((item.curPrice - item.peakAfterEntry) / item.peakAfterEntry * 100) : 0;
 
-              if (cfg.enTp && pnl >= cfg.tpProfit) {
+              if (item.status === 'holding' && cfg.enDip2 && !item.dip2Done && ddFromHigh <= -cfg.dip2Pct) {
+                await triggerStratTrade(item, 'buy2');
+              } else if (cfg.enTp && pnl >= cfg.tpProfit) {
                 await triggerStratTrade(item, 'tp');
               } else if (item.status === 'holding' && cfg.enBe && pnl >= cfg.beProfit) {
                 await triggerStratTrade(item, 'principal_out');
@@ -5471,31 +5537,39 @@ a.explorer-link:hover {
 
     $('btn-strat-add-token').onclick = async () => {
       const raw = ($('strat-add-ca').value || '').trim();
-      if (!raw) return toast('请粘贴代币合约地址 (CA)', 'error');
-      let addr;
-      try { addr = ethers.getAddress(raw); } catch { return toast('代币合约地址格式无效', 'error'); }
-      if (stratState.items.some(x => x.address.toLowerCase() === addr.toLowerCase())) {
-        return toast('该代币已在监控列表中', 'info');
+      if (!raw) return toast('请粘贴 1 个或多个代币合约地址 (CA)', 'error');
+      const parts = raw.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
+      let added = 0;
+      toast(`正在检测并添加 ${parts.length} 个监控标的...`, 'info');
+      for (const p of parts) {
+        let addr;
+        try { addr = ethers.getAddress(p); } catch { continue; }
+        if (stratState.items.some(x => x.address.toLowerCase() === addr.toLowerCase())) continue;
+        try {
+          const q = await quoteTokenPriceBnb(addr);
+          stratState.items.push({
+            address: addr,
+            symbol: q.symbol || 'TOKEN',
+            routeLabel: q.routeLabel,
+            highPrice: q.priceBnb,
+            curPrice: q.priceBnb,
+            entryPrice: 0,
+            dip2Done: false,
+            status: 'watching'
+          });
+          added++;
+          addLog(`已添加抄底监控标的：${q.symbol} (${shortAddr(addr)})，当前基准价 ${fmtPrice(q.priceBnb)} BNB`, 'success');
+        } catch (err) {
+          addLog(`添加 ${shortAddr(addr)} 失败: ${err.message}`, 'warn');
+        }
       }
-      toast('正在查询链上初始报价与池子...', 'info');
-      try {
-        const q = await quoteTokenPriceBnb(addr);
-        stratState.items.push({
-          address: addr,
-          symbol: q.symbol || 'TOKEN',
-          routeLabel: q.routeLabel,
-          highPrice: q.priceBnb,
-          curPrice: q.priceBnb,
-          entryPrice: 0,
-          status: 'watching'
-        });
+      if (added > 0) {
         saveStratItems();
         $('strat-add-ca').value = '';
         renderStratTable();
-        addLog(`已添加抄底监控标的：${q.symbol} (${shortAddr(addr)})，当前基准价 ${fmtPrice(q.priceBnb)} BNB`, 'success');
-        toast(`已添加监控：${q.symbol}`, 'success');
-      } catch (err) {
-        toast(`添加失败: ${err.message}`, 'error');
+        toast(`成功添加 ${added} 个监控标的`, 'success');
+      } else {
+        toast('未添加新标的（可能地址无效或已在列表中）', 'info');
       }
     };
 
@@ -5532,12 +5606,20 @@ a.explorer-link:hover {
         `⚙️ 自定义策略参数 - ${item.symbol}`,
         `<div class="form-grid" style="gap:10px;">
           <div class="form-group">
-            <label class="form-label">暴跌触发抄底 (%)</label>
+            <label class="form-label">1档回调抄底 (%)</label>
             <input id="m-st-dip" type="number" class="input input-sm mono" value="${c.dipPct}" />
           </div>
           <div class="form-group">
-            <label class="form-label">每钱包抄底金额 (BNB)</label>
+            <label class="form-label">1档每钱包买 (BNB)</label>
             <input id="m-st-bnb" type="text" class="input input-sm mono" value="${esc(c.buyBnb)}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label"><input id="m-st-en-dip2" type="checkbox" ${c.enDip2 ? 'checked' : ''} /> 2档补仓回调 (%)</label>
+            <input id="m-st-dip2" type="number" class="input input-sm mono" value="${c.dip2Pct}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">2档每钱包补 (BNB)</label>
+            <input id="m-st-bnb2" type="text" class="input input-sm mono" value="${esc(c.buy2Bnb)}" />
           </div>
           <div class="form-group">
             <label class="form-label">🎯 盈利出本涨幅 (%)</label>
@@ -5556,17 +5638,23 @@ a.explorer-link:hover {
             <input id="m-st-sl" type="number" class="input input-sm mono" value="${c.slPct}" />
           </div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px;">
           <label style="font-size:12px;"><input id="m-st-en-be" type="checkbox" ${c.enBe ? 'checked' : ''} /> 盈利出本</label>
           <label style="font-size:12px;"><input id="m-st-en-tp" type="checkbox" ${c.enTp ? 'checked' : ''} /> 终极止盈</label>
           <label style="font-size:12px;"><input id="m-st-en-sl" type="checkbox" ${c.enSl ? 'checked' : ''} /> 跌破止损</label>
           <label style="font-size:12px;"><input id="m-st-en-trail" type="checkbox" ${c.enTrail ? 'checked' : ''} /> 移动回撤止盈 <input id="m-st-trail" type="number" value="${c.trailPct}" style="width:42px;" class="input input-sm mono" />%</label>
         </div>
-        <div class="form-group" style="border-top:1px solid var(--border);padding-top:10px;">
-          <label class="form-label">已有持仓托管：手动设置成本价 (BNB，填 >0 即直接进入持仓止盈止损监控)</label>
-          <div style="display:flex;gap:6px;">
-            <input id="m-st-entry" type="text" class="input input-sm mono" style="flex:1;" value="${item.entryPrice || ''}" placeholder="留空则等待暴跌抄底" />
-            <button id="m-st-use-cur" class="btn btn-xs">用当前价设为成本</button>
+        <div class="form-grid" style="gap:10px;border-top:1px solid var(--border);padding-top:10px;">
+          <div class="form-group">
+            <label class="form-label">手动指定监控高点基准价 (BNB)</label>
+            <input id="m-st-high" type="text" class="input input-sm mono" value="${item.highPrice || ''}" placeholder="用于计算回调%" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">已有持仓成本价 (BNB)</label>
+            <div style="display:flex;gap:6px;">
+              <input id="m-st-entry" type="text" class="input input-sm mono" style="flex:1;" value="${item.entryPrice || ''}" placeholder="留空等抄底" />
+              <button id="m-st-use-cur" class="btn btn-xs">用现价</button>
+            </div>
           </div>
         </div>`,
         [
@@ -5586,8 +5674,11 @@ a.explorer-link:hover {
             cls: 'btn-primary',
             onClick: () => {
               item.customCfg = {
-                dipPct: Math.abs(Number($('m-st-dip').value) || 35),
+                dipPct: Math.abs(Number($('m-st-dip').value) || 30),
                 buyBnb: ($('m-st-bnb').value || '0.01').trim(),
+                enDip2: $('m-st-en-dip2').checked,
+                dip2Pct: Math.abs(Number($('m-st-dip2').value) || 50),
+                buy2Bnb: ($('m-st-bnb2').value || '0.02').trim(),
                 beProfit: Math.abs(Number($('m-st-be').value) || 100),
                 beSell: Math.min(100, Math.max(10, Number($('m-st-besell').value) || 50)),
                 tpProfit: Math.abs(Number($('m-st-tp').value) || 300),
@@ -5598,6 +5689,8 @@ a.explorer-link:hover {
                 enSl: $('m-st-en-sl').checked,
                 enTrail: $('m-st-en-trail').checked
               };
+              const manualHigh = Number($('m-st-high').value);
+              if (manualHigh > 0) item.highPrice = manualHigh;
               const manualEntry = Number($('m-st-entry').value);
               if (manualEntry > 0) {
                 item.entryPrice = manualEntry;
@@ -5607,7 +5700,7 @@ a.explorer-link:hover {
               saveStratItems();
               closeModal();
               renderStratTable();
-              toast(`已保存 ${item.symbol} 的独立止盈止损策略`, 'success');
+              toast(`已保存 ${item.symbol} 的独立策略`, 'success');
             }
           }
         ]
