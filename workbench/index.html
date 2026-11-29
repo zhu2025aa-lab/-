@@ -928,38 +928,38 @@ a.explorer-link:hover {
       </div>
 
       <nav class="sidebar-nav">
-        <div class="nav-section-label">钱包管理</div>
+        <div class="nav-section-label">核心操盘</div>
         <button class="nav-item active" data-tab="wallets">
           <span>📋</span><span>钱包总览</span>
           <span id="nav-wallet-count" class="nav-badge">0</span>
         </button>
-        <button class="nav-item" data-tab="create">
-          <span>➕</span><span>批量生成 / 导入</span>
-        </button>
-
-        <div class="nav-section-label">批量操控</div>
         <button class="nav-item" data-tab="swap">
-          <span>💱</span><span>批量买卖 (Swap)</span>
+          <span>💱</span><span>批量买卖</span>
+        </button>
+        <button class="nav-item" data-tab="strategy">
+          <span>🤖</span><span>抄底止盈</span>
+          <span id="nav-strat-badge" class="nav-badge">停止</span>
         </button>
         <button class="nav-item" data-tab="copytrade">
           <span>🎯</span><span>聪明钱跟单</span>
           <span id="nav-copy-badge" class="nav-badge">停止</span>
         </button>
-        <button class="nav-item" data-tab="strategy">
-          <span>🤖</span><span>抄底止盈策略</span>
-          <span id="nav-strat-badge" class="nav-badge">停止</span>
-        </button>
+
+        <div class="nav-section-label">资金调拨</div>
         <button class="nav-item" data-tab="disperse">
           <span>📤</span><span>批量分发 (1→多)</span>
         </button>
         <button class="nav-item" data-tab="collect">
           <span>📥</span><span>批量归集 (多→1)</span>
         </button>
-        <button class="nav-item" data-tab="contract">
-          <span>⚡</span><span>批量合约 / 签名</span>
+        <button class="nav-item" data-tab="create">
+          <span>➕</span><span>生成 / 导入钱包</span>
         </button>
 
-        <div class="nav-section-label">系统配置</div>
+        <div class="nav-section-label">系统工具</div>
+        <button class="nav-item" data-tab="contract">
+          <span>⚡</span><span>合约 / 签名</span>
+        </button>
         <button class="nav-item" data-tab="networks">
           <span>🌐</span><span>网络与代币</span>
         </button>
@@ -1552,10 +1552,10 @@ a.explorer-link:hover {
               </div>
             </div>
 
-            <!-- RIGHT: Dip-Buy & Principal-Out / Take-Profit Rules (Clean Grouped Layout) -->
+            <!-- RIGHT: Simple 1-Tier Dip-Buy + Split-Batch Entry & TP/SL -->
             <div class="card" style="margin-bottom:14px;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
-                <div class="card-title">2. 梯队抄底 & 止盈止损规则</div>
+                <div class="card-title">2. 回调建仓 & 止盈止损（极简设置）</div>
                 <div style="display:flex;gap:5px;flex-wrap:wrap;">
                   <button class="btn btn-xs strat-preset-btn" data-dip="30" data-be="50" data-besell="67" data-tp="150" data-sl="25">稳健</button>
                   <button class="btn btn-xs strat-preset-btn" data-dip="35" data-be="100" data-besell="50" data-tp="300" data-sl="30">平衡</button>
@@ -1563,92 +1563,90 @@ a.explorer-link:hover {
                 </div>
               </div>
 
-              <!-- Block A: 1st & 2nd Tier Dip-Buy -->
-              <div style="background:var(--bg-root);border:1px solid var(--border);border-left:3px solid var(--success);border-radius:8px;padding:10px 12px;margin-bottom:10px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                  <strong style="font-size:12.5px;color:var(--success);">🟢 回调梯队抄底（支持 1档/2档 分别指定钱包号段）</strong>
-                  <span id="strat-budget-est" class="mono" style="font-size:11.5px;color:var(--accent);">预计投入: -</span>
+              <!-- Block A: Single Dip-Buy + Split Batches -->
+              <div style="background:var(--bg-root);border:1px solid var(--border);border-left:3px solid var(--success);border-radius:8px;padding:12px;margin-bottom:10px;display:flex;flex-direction:column;gap:9px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong style="font-size:12.5px;color:var(--success);">🟢 回调自动买入 & 分批建仓</strong>
+                  <span id="strat-budget-est" class="mono" style="font-size:11.5px;color:var(--accent);">预计总投入: -</span>
                 </div>
 
-                <!-- Tier 1 Row -->
-                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:12.5px;">
-                  <span class="tag tag-success">1档</span>
-                  <span>回调</span>
-                  <input id="strat-dip-pct" type="number" value="30" min="5" max="90" class="input input-sm mono" style="width:58px;text-align:center;" />
-                  <span>% 买</span>
-                  <input id="strat-buy-bnb" type="text" value="0.01" class="input input-sm mono" style="width:68px;text-align:center;" />
-                  <span>BNB</span>
-                  <span style="color:var(--text-muted);margin-left:2px;">钱包:</span>
-                  <input id="strat-dip1-wallets" type="text" class="input input-sm mono" style="width:95px;" placeholder="留空用已选" title="可填如 1-5 或 1,3,5，留空则使用左侧勾选的所有钱包" />
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;">
+                  <span>距高点跌</span>
+                  <input id="strat-dip-pct" type="number" value="30" min="5" max="90" class="input input-sm mono" style="width:60px;text-align:center;" />
+                  <span>% 自动买</span>
+                  <input id="strat-buy-bnb" type="text" value="0.01" class="input input-sm mono" style="width:72px;text-align:center;" />
+                  <span>BNB / 钱包</span>
                   <button class="btn btn-xs strat-dip1-q" data-v="20">20%</button>
                   <button class="btn btn-xs strat-dip1-q" data-v="30">30%</button>
                   <button class="btn btn-xs strat-dip1-q" data-v="40">40%</button>
+                  <button class="btn btn-xs strat-dip1-q" data-v="50">50%</button>
                 </div>
 
-                <!-- Tier 2 Row -->
-                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12.5px;">
-                  <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
-                    <input id="strat-en-dip2" type="checkbox" checked />
-                    <span class="tag tag-warning">2档</span>
-                  </label>
-                  <span>回调</span>
-                  <input id="strat-dip2-pct" type="number" value="50" min="10" max="95" class="input input-sm mono" style="width:58px;text-align:center;" />
-                  <span>% 补</span>
-                  <input id="strat-buy2-bnb" type="text" value="0.02" class="input input-sm mono" style="width:68px;text-align:center;" />
-                  <span>BNB</span>
-                  <span style="color:var(--text-muted);margin-left:2px;">钱包:</span>
-                  <input id="strat-dip2-wallets" type="text" class="input input-sm mono" style="width:95px;" placeholder="留空用已选" title="可填如 6-15，留空则使用左侧勾选的所有钱包" />
-                  <button class="btn btn-xs strat-dip2-q" data-v="45">45%</button>
-                  <button class="btn btn-xs strat-dip2-q" data-v="50">50%</button>
-                  <button class="btn btn-xs strat-dip2-q" data-v="60">60%</button>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--text-secondary);">
+                  <span>分批建仓：分</span>
+                  <select id="strat-batches" class="select select-sm mono" style="width:72px;padding:3px 6px;">
+                    <option value="1">1 批(全买)</option>
+                    <option value="2">2 批</option>
+                    <option value="3" selected>3 批</option>
+                    <option value="5">5 批</option>
+                  </select>
+                  <span>买入，每再跌</span>
+                  <input id="strat-batch-step" type="number" value="5" min="1" max="30" class="input input-sm mono" style="width:52px;text-align:center;" />
+                  <span>% 自动补下一批</span>
                 </div>
+
+                <!-- Hidden legacy compatibility inputs -->
+                <input id="strat-dip1-wallets" type="hidden" value="" />
+                <input id="strat-en-dip2" type="checkbox" class="hidden" />
+                <input id="strat-dip2-pct" type="hidden" value="50" />
+                <input id="strat-buy2-bnb" type="hidden" value="0.01" />
+                <input id="strat-dip2-wallets" type="hidden" value="" />
               </div>
 
-              <!-- Block B: Principal-Out / Take-Profit / Stop-Loss -->
-              <div style="background:var(--bg-root);border:1px solid var(--border);border-left:3px solid var(--purple);border-radius:8px;padding:10px 12px;margin-bottom:10px;display:flex;flex-direction:column;gap:7px;font-size:12.5px;">
-                <strong style="font-size:12.5px;color:var(--purple);">🟣 自动出本 & 止盈止损（基于最新持仓均价）</strong>
+              <!-- Block B: Clean TP / Principal-Out / SL -->
+              <div style="background:var(--bg-root);border:1px solid var(--border);border-left:3px solid var(--purple);border-radius:8px;padding:12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
+                <strong style="font-size:12.5px;color:var(--purple);">🟣 自动出本 & 止盈止损</strong>
                 <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                   <input id="strat-en-be" type="checkbox" checked />
-                  <span>🎯 盈利出本：涨</span>
-                  <input id="strat-be-profit" type="number" value="100" min="10" max="2000" class="input input-sm mono" style="width:64px;text-align:center;" />
-                  <span>% 自动卖出</span>
-                  <input id="strat-be-sell" type="number" value="50" min="10" max="100" class="input input-sm mono" style="width:56px;text-align:center;" />
+                  <span>🎯 涨</span>
+                  <input id="strat-be-profit" type="number" value="100" min="10" max="2000" class="input input-sm mono" style="width:62px;text-align:center;" />
+                  <span>% 卖</span>
+                  <input id="strat-be-sell" type="number" value="50" min="10" max="100" class="input input-sm mono" style="width:54px;text-align:center;" />
                   <span>% 收回本金</span>
                 </div>
-                <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+                <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
                   <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
                     <input id="strat-en-tp" type="checkbox" checked />
                     <span>💰 涨</span>
-                    <input id="strat-tp-profit" type="number" value="300" min="20" max="10000" class="input input-sm mono" style="width:64px;text-align:center;" />
-                    <span>% 全卖止盈</span>
+                    <input id="strat-tp-profit" type="number" value="300" min="20" max="10000" class="input input-sm mono" style="width:62px;text-align:center;" />
+                    <span>% 止盈全卖</span>
                   </label>
                   <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
                     <input id="strat-en-sl" type="checkbox" checked />
                     <span>🛡️ 跌</span>
-                    <input id="strat-sl-pct" type="number" value="30" min="5" max="95" class="input input-sm mono" style="width:56px;text-align:center;" />
+                    <input id="strat-sl-pct" type="number" value="30" min="5" max="95" class="input input-sm mono" style="width:54px;text-align:center;" />
                     <span>% 止损全卖</span>
-                  </label>
-                </div>
-                <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-                  <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
-                    <input id="strat-en-trail" type="checkbox" />
-                    <span>📈 移动止盈：盈利后从最高点回撤</span>
-                    <input id="strat-trail-pct" type="number" value="20" min="5" max="80" class="input input-sm mono" style="width:52px;text-align:center;" />
-                    <span>% 自动锁利</span>
                   </label>
                 </div>
               </div>
 
-              <!-- Block C: Compact Execution Params -->
-              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);">
-                <span>盯盘 <input id="strat-poll-sec" type="number" value="5" min="2" max="60" class="input input-sm mono" style="width:48px;padding:3px 5px;text-align:center;" /> 秒</span>
-                <span>滑点 <input id="strat-slippage" type="number" value="15" min="1" max="50" class="input input-sm mono" style="width:48px;padding:3px 5px;text-align:center;" />%</span>
-                <span>Gas <input id="strat-gas-gwei" type="text" value="3" placeholder="自动" class="input input-sm mono" style="width:48px;padding:3px 5px;text-align:center;" /> Gwei</span>
-                <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;margin-left:auto;">
-                  <input id="strat-en-sound" type="checkbox" checked />
-                  <span>🔔 提示音</span>
-                </label>
-              </div>
+              <!-- Block C: Collapsible More Settings -->
+              <details style="font-size:12px;color:var(--text-secondary);">
+                <summary style="cursor:pointer;user-select:none;">⚙️ 更多设置（盯盘间隔 / 滑点 / Gas / 移动止盈 / 提示音）</summary>
+                <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:var(--bg-root);border-radius:6px;border:1px solid var(--border);">
+                  <span>间隔 <input id="strat-poll-sec" type="number" value="5" min="2" max="60" class="input input-sm mono" style="width:46px;padding:3px 5px;text-align:center;" /> 秒</span>
+                  <span>滑点 <input id="strat-slippage" type="number" value="15" min="1" max="50" class="input input-sm mono" style="width:46px;padding:3px 5px;text-align:center;" />%</span>
+                  <span>Gas <input id="strat-gas-gwei" type="text" value="3" placeholder="自动" class="input input-sm mono" style="width:46px;padding:3px 5px;text-align:center;" /> Gwei</span>
+                  <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                    <input id="strat-en-trail" type="checkbox" />
+                    <span>移动回撤 <input id="strat-trail-pct" type="number" value="20" min="5" max="80" class="input input-sm mono" style="width:42px;padding:2px 4px;text-align:center;" />%</span>
+                  </label>
+                  <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                    <input id="strat-en-sound" type="checkbox" checked />
+                    <span>🔔 提示音</span>
+                  </label>
+                </div>
+              </details>
             </div>
           </div>
 
@@ -5245,11 +5243,10 @@ a.explorer-link:hover {
       const el = $('strat-budget-est');
       if (!el) return;
       const c = getGlobalStratCfg();
-      const w1 = resolveWalletsByRangeExpr(c.dip1Wallets).length;
-      const b1 = w1 * (Number(c.buyBnb) || 0);
-      const w2 = c.enDip2 ? resolveWalletsByRangeExpr(c.dip2Wallets).length : 0;
-      const b2 = c.enDip2 ? w2 * (Number(c.buy2Bnb) || 0) : 0;
-      el.textContent = `1档 ${w1}钱包(${b1.toFixed(3)}) ${c.enDip2 ? `+ 2档 ${w2}钱包(${b2.toFixed(3)}) ` : ''}= 共 ${(b1 + b2).toFixed(3)} BNB`;
+      const wCnt = getSelectedWallets().length;
+      const perBatch = wCnt * (Number(c.buyBnb) || 0);
+      const total = perBatch * c.batches;
+      el.textContent = `${wCnt} 钱包 × ${c.batches} 批 = 预计共 ${total.toFixed(3)} BNB`;
     }
     window.updateStratBudgetEst = updateStratBudgetEst;
 
@@ -5257,11 +5254,13 @@ a.explorer-link:hover {
       return {
         dipPct: Math.abs(Number($('strat-dip-pct')?.value) || 30),
         buyBnb: ($('strat-buy-bnb')?.value || '0.01').trim(),
-        dip1Wallets: ($('strat-dip1-wallets')?.value || '').trim(),
-        enDip2: Boolean($('strat-en-dip2')?.checked),
-        dip2Pct: Math.abs(Number($('strat-dip2-pct')?.value) || 50),
-        buy2Bnb: ($('strat-buy2-bnb')?.value || '0.02').trim(),
-        dip2Wallets: ($('strat-dip2-wallets')?.value || '').trim(),
+        batches: Math.max(1, Math.min(10, parseInt($('strat-batches')?.value, 10) || 1)),
+        batchStep: Math.max(1, Math.min(30, Number($('strat-batch-step')?.value) || 5)),
+        dip1Wallets: '',
+        enDip2: false,
+        dip2Pct: 50,
+        buy2Bnb: '0.01',
+        dip2Wallets: '',
         beProfit: Math.abs(Number($('strat-be-profit')?.value) || 100),
         beSell: Math.min(100, Math.max(10, Number($('strat-be-sell')?.value) || 50)),
         tpProfit: Math.abs(Number($('strat-tp-profit')?.value) || 300),
@@ -5285,11 +5284,8 @@ a.explorer-link:hover {
         const c = JSON.parse(raw);
         if (c.dipPct !== undefined) $('strat-dip-pct').value = c.dipPct;
         if (c.buyBnb !== undefined) $('strat-buy-bnb').value = c.buyBnb;
-        if (c.dip1Wallets !== undefined && $('strat-dip1-wallets')) $('strat-dip1-wallets').value = c.dip1Wallets;
-        if (c.enDip2 !== undefined) $('strat-en-dip2').checked = c.enDip2;
-        if (c.dip2Pct !== undefined) $('strat-dip2-pct').value = c.dip2Pct;
-        if (c.buy2Bnb !== undefined) $('strat-buy2-bnb').value = c.buy2Bnb;
-        if (c.dip2Wallets !== undefined && $('strat-dip2-wallets')) $('strat-dip2-wallets').value = c.dip2Wallets;
+        if (c.batches !== undefined && $('strat-batches')) $('strat-batches').value = c.batches;
+        if (c.batchStep !== undefined && $('strat-batch-step')) $('strat-batch-step').value = c.batchStep;
         if (c.beProfit !== undefined) $('strat-be-profit').value = c.beProfit;
         if (c.beSell !== undefined) $('strat-be-sell').value = c.beSell;
         if (c.tpProfit !== undefined) $('strat-tp-profit').value = c.tpProfit;
@@ -5306,11 +5302,8 @@ a.explorer-link:hover {
     document.querySelectorAll('.strat-dip1-q').forEach(b => {
       b.onclick = () => { $('strat-dip-pct').value = b.dataset.v; saveGlobalStratCfg(); renderStratTable(); updateStratBudgetEst(); };
     });
-    document.querySelectorAll('.strat-dip2-q').forEach(b => {
-      b.onclick = () => { $('strat-dip2-pct').value = b.dataset.v; $('strat-en-dip2').checked = true; saveGlobalStratCfg(); renderStratTable(); updateStratBudgetEst(); };
-    });
 
-    ['strat-dip-pct', 'strat-buy-bnb', 'strat-dip1-wallets', 'strat-en-dip2', 'strat-dip2-pct', 'strat-buy2-bnb', 'strat-dip2-wallets', 'strat-be-profit', 'strat-be-sell', 'strat-tp-profit', 'strat-sl-pct', 'strat-trail-pct', 'strat-en-be', 'strat-en-tp', 'strat-en-sl', 'strat-en-trail'].forEach(id => {
+    ['strat-dip-pct', 'strat-buy-bnb', 'strat-batches', 'strat-batch-step', 'strat-be-profit', 'strat-be-sell', 'strat-tp-profit', 'strat-sl-pct', 'strat-trail-pct', 'strat-en-be', 'strat-en-tp', 'strat-en-sl', 'strat-en-trail'].forEach(id => {
       const el = $(id);
       if (el) {
         el.addEventListener('change', () => { saveGlobalStratCfg(); renderStratTable(); updateStratBudgetEst(); });
@@ -5400,19 +5393,18 @@ a.explorer-link:hover {
           const pColor = pnl >= 0 ? 'var(--success)' : 'var(--danger)';
           pnlHtml = `${fmtPrice(item.entryPrice)} <strong style="color:${pColor};">(${pnl >= 0 ? '+' : ''}${pnl.toFixed(1)}%)</strong>`;
         }
-        const ruleDigest = `1档跌${cfg.dipPct}%买${cfg.buyBnb}${cfg.enDip2 ? ` · 2档跌${cfg.dip2Pct}%补${cfg.buy2Bnb}` : ''} | 出本+${cfg.beProfit}%(卖${cfg.beSell}%) | 盈+${cfg.tpProfit}% | 损-${cfg.slPct}%`;
+        const batchesDone = item.batchesBought || 0;
+        const ruleDigest = `跌${cfg.dipPct}%起买${cfg.buyBnb} BNB (分${cfg.batches}批·每再跌${cfg.batchStep}%补) | 出本+${cfg.beProfit}% | 盈+${cfg.tpProfit}% | 损-${cfg.slPct}%`;
         let nextHint = '';
-        if (item.status === 'watching' && item.highPrice > 0 && item.curPrice > 0) {
-          const remain = Math.max(0, cfg.dipPct + dd).toFixed(1);
-          nextHint = `<div style="font-size:10.5px;color:var(--accent);">距1档抄底还差 ${remain}%</div>`;
-        } else if (item.status === 'holding' && !item.dip2Done && cfg.enDip2 && item.highPrice > 0 && item.curPrice > 0) {
-          const remain2 = Math.max(0, cfg.dip2Pct + dd).toFixed(1);
-          nextHint = `<div style="font-size:10.5px;color:var(--warning);">1档已买 · 距2档补仓差 ${remain2}%</div>`;
+        if ((item.status === 'watching' || (item.status === 'holding' && batchesDone < cfg.batches)) && item.highPrice > 0 && item.curPrice > 0) {
+          const nextDropTarget = cfg.dipPct + batchesDone * cfg.batchStep;
+          const remain = Math.max(0, nextDropTarget + dd).toFixed(1);
+          nextHint = `<div style="font-size:10.5px;color:var(--accent);">已建 ${batchesDone}/${cfg.batches} 批 · 距下批(-${nextDropTarget}%)差 ${remain}%</div>`;
         }
 
         return `<tr>
           <td>
-            <strong>${esc(item.symbol || 'TOKEN')}</strong> <span class="tag" style="font-size:10.5px;">${esc(item.routeLabel || '自动')}</span>${item.customCfg ? ' <span class="tag tag-purple" style="font-size:10px;">独立参数</span>' : ''}${item.dip2Done ? ' <span class="tag tag-warning" style="font-size:10px;">已2档补仓</span>' : ''}
+            <strong>${esc(item.symbol || 'TOKEN')}</strong> <span class="tag" style="font-size:10.5px;">${esc(item.routeLabel || '自动')}</span>${item.customCfg ? ' <span class="tag tag-purple" style="font-size:10px;">独立参数</span>' : ''}${batchesDone > 0 ? ` <span class="tag tag-success" style="font-size:10px;">${batchesDone}/${cfg.batches}批</span>` : ''}
             <div class="mono" style="font-size:11px;color:var(--text-muted);cursor:pointer;" onclick="navigator.clipboard.writeText('${esc(item.address)}')" title="点击复制 CA">${shortAddr(item.address)}</div>
             <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px;">${esc(ruleDigest)}</div>
           </td>
@@ -5508,23 +5500,16 @@ a.explorer-link:hover {
           }
         });
         if (ok > 0) {
-          if (action === 'buy') {
-            const bnb1 = Number(buyBnb) || 0.01;
-            item.entryPrice = item.curPrice;
-            item.totalSpentBnb = bnb1;
-            item.estTokens = item.curPrice > 0 ? (bnb1 / item.curPrice) : 0;
-            item.peakAfterEntry = item.curPrice;
-            item.dip2Done = false;
-            item.status = 'holding';
-          } else if (action === 'buy2') {
-            const bnb2 = Number(buyBnb) || 0.02;
-            const prevSpent = item.totalSpentBnb || (Number(cfg.buyBnb) || 0.01);
-            const prevTok = item.estTokens || (item.entryPrice > 0 ? prevSpent / item.entryPrice : 0);
-            const newTok = item.curPrice > 0 ? (bnb2 / item.curPrice) : 0;
-            item.totalSpentBnb = prevSpent + bnb2;
+          if (action === 'buy' || action === 'buy2') {
+            const bnbSpent = Number(buyBnb) || 0.01;
+            const prevSpent = item.totalSpentBnb || 0;
+            const prevTok = item.estTokens || 0;
+            const newTok = item.curPrice > 0 ? (bnbSpent / item.curPrice) : 0;
+            item.totalSpentBnb = prevSpent + bnbSpent;
             item.estTokens = prevTok + newTok;
-            if (item.estTokens > 0) item.entryPrice = item.totalSpentBnb / item.estTokens;
-            item.dip2Done = true;
+            item.entryPrice = item.estTokens > 0 ? (item.totalSpentBnb / item.estTokens) : item.curPrice;
+            if (!item.peakAfterEntry || item.curPrice > item.peakAfterEntry) item.peakAfterEntry = item.curPrice;
+            item.batchesBought = (item.batchesBought || 0) + 1;
             item.status = 'holding';
           } else if (action === 'principal_out') {
             item.status = 'principal_out';
@@ -5556,20 +5541,18 @@ a.explorer-link:hover {
             item.curPrice = q.priceBnb;
             if (!item.highPrice || q.priceBnb > item.highPrice) item.highPrice = q.priceBnb;
 
-            if (item.status === 'watching' && item.highPrice > 0) {
-              const dd = (item.curPrice - item.highPrice) / item.highPrice * 100;
-              if (dd <= -cfg.dipPct) {
-                await triggerStratTrade(item, 'buy');
-              }
+            const batchesDone = item.batchesBought || 0;
+            const ddFromHigh = item.highPrice > 0 ? ((item.curPrice - item.highPrice) / item.highPrice * 100) : 0;
+            const nextBatchDrop = cfg.dipPct + batchesDone * cfg.batchStep;
+
+            if ((item.status === 'watching' || item.status === 'holding') && batchesDone < cfg.batches && item.highPrice > 0 && ddFromHigh <= -nextBatchDrop) {
+              await triggerStratTrade(item, 'buy');
             } else if ((item.status === 'holding' || item.status === 'principal_out') && item.entryPrice > 0) {
               if (!item.peakAfterEntry || item.curPrice > item.peakAfterEntry) item.peakAfterEntry = item.curPrice;
-              const ddFromHigh = item.highPrice > 0 ? ((item.curPrice - item.highPrice) / item.highPrice * 100) : 0;
               const pnl = (item.curPrice - item.entryPrice) / item.entryPrice * 100;
               const trailDd = item.peakAfterEntry > 0 ? ((item.curPrice - item.peakAfterEntry) / item.peakAfterEntry * 100) : 0;
 
-              if (item.status === 'holding' && cfg.enDip2 && !item.dip2Done && ddFromHigh <= -cfg.dip2Pct) {
-                await triggerStratTrade(item, 'buy2');
-              } else if (cfg.enTp && pnl >= cfg.tpProfit) {
+              if (cfg.enTp && pnl >= cfg.tpProfit) {
                 await triggerStratTrade(item, 'tp');
               } else if (item.status === 'holding' && cfg.enBe && pnl >= cfg.beProfit) {
                 await triggerStratTrade(item, 'principal_out');
@@ -5789,6 +5772,9 @@ a.explorer-link:hover {
       if (btn.classList.contains('btn-st-reset')) {
         item.highPrice = item.curPrice;
         item.entryPrice = 0;
+        item.batchesBought = 0;
+        item.totalSpentBnb = 0;
+        item.estTokens = 0;
         item.status = 'watching';
         saveStratItems();
         renderStratTable();
