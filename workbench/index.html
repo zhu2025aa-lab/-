@@ -935,6 +935,10 @@ a.explorer-link:hover {
           <span>📋</span><span>钱包总览</span>
           <span id="nav-wallet-count" class="nav-badge">0</span>
         </button>
+        <button class="nav-item" data-tab="positions">
+          <span>💼</span><span>我的持仓</span>
+          <span id="nav-pos-count" class="nav-badge">0</span>
+        </button>
         <button class="nav-item" data-tab="swap">
           <span>💱</span><span>批量买卖</span>
         </button>
@@ -1078,6 +1082,57 @@ a.explorer-link:hover {
                   </tr>
                 </thead>
                 <tbody id="wallet-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 1.5: MY POSITIONS (UNIFIED PORTFOLIO & ONE-CLICK SELL) -->
+        <section id="tab-positions" class="tab-panel hidden">
+          <div class="stats-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+            <div class="stat-card">
+              <div class="stat-label">持仓币种数</div>
+              <div class="stat-value" id="pos-stat-count">0</div>
+              <div class="stat-sub">买卖 / 跟单 / 抄底成交后自动记入</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">当前链上持仓总估值 ($)</div>
+              <div class="stat-value" id="pos-stat-value" style="color:var(--success);">$0.00</div>
+              <div class="stat-sub" id="pos-stat-updated">点击右侧「刷新全部仓位」同步链上余额</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">当前卖出模式</div>
+              <div style="display:flex;gap:6px;margin-top:6px;">
+                <button id="btn-pos-mode-dry" class="btn btn-warning btn-xs">🟡 模拟卖</button>
+                <button id="btn-pos-mode-live" class="btn btn-xs">🔴 实盘卖</button>
+                <input id="pos-dryrun" type="checkbox" checked class="hidden" />
+              </div>
+              <div class="stat-sub" id="pos-mode-hint">当前模拟模式，切换实盘后点击即真实卖出</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="toolbar">
+              <input id="pos-add-ca" type="text" class="input input-sm mono" style="width:280px;" placeholder="手动添加已有持仓 CA (0x...)" />
+              <button id="btn-pos-add" class="btn btn-sm">➕ 添加到持仓</button>
+              <div class="toolbar-spacer"></div>
+              <button id="btn-pos-refresh-all" class="btn btn-primary btn-sm">🔄 刷新全部仓位与盈亏</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>代币 / 来源</th>
+                    <th>当前价 ($ / 市值)</th>
+                    <th>买入均价 / 浮盈</th>
+                    <th>链上总持仓</th>
+                    <th>持仓总估值 ($)</th>
+                    <th style="text-align:right;">快捷操作</th>
+                  </tr>
+                </thead>
+                <tbody id="pos-table-body">
+                  <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">暂无持仓记录。通过「批量买卖 / 抄底止盈 / 聪明钱跟单 / 热度雷达」买入后会自动出现在这里，也可在上方手动粘贴 CA 添加。</td></tr>
+                </tbody>
               </table>
             </div>
           </div>
@@ -4639,6 +4694,243 @@ a.explorer-link:hover {
       toast(`导入 ${unique.length} 个钱包${errors.length ? `（${errors.length} 行格式错误）` : ''}`, unique.length ? 'success' : 'error');
     };
 
+    // ==================== UNIFIED POSITIONS PORTFOLIO (我的持仓) ====================
+    const POS_STORAGE_KEY = 'w30_my_positions_v1';
+    const posState = {
+      items: (() => {
+        try { return JSON.parse(localStorage.getItem(POS_STORAGE_KEY) || '[]'); } catch { return []; }
+      })()
+    };
+
+    function savePositions() {
+      try { localStorage.setItem(POS_STORAGE_KEY, JSON.stringify(posState.items)); } catch {}
+    }
+
+    async function recordBoughtPosition(tokenAddress, symbol, sourceLabel = '手动买入', entryPriceBnb = 0) {
+      if (!tokenAddress) return;
+      let addr;
+      try { addr = ethers.getAddress(tokenAddress); } catch { return; }
+      let existing = posState.items.find(x => x.address.toLowerCase() === addr.toLowerCase());
+      if (!existing) {
+        existing = {
+          address: addr,
+          symbol: symbol || 'TOKEN',
+          decimals: 18,
+          totalSupply: 0,
+          source: sourceLabel,
+          entryPriceBnb: entryPriceBnb || 0,
+          curPriceBnb: entryPriceBnb || 0,
+          totalBalance: 0,
+          valueUsd: 0,
+          holdersCount: 0,
+          addedAt: new Date().toLocaleTimeString('zh-CN', { hour12: false })
+        };
+        posState.items.unshift(existing);
+      } else {
+        if (entryPriceBnb > 0 && !existing.entryPriceBnb) existing.entryPriceBnb = entryPriceBnb;
+        existing.source = sourceLabel;
+      }
+      savePositions();
+      renderPositionsTable();
+    }
+    window.recordBoughtPosition = recordBoughtPosition;
+
+    function setPosLiveMode(isLive) {
+      $('pos-dryrun').checked = !isLive;
+      if (isLive) {
+        $('btn-pos-mode-live').className = 'btn btn-danger btn-xs';
+        $('btn-pos-mode-dry').className = 'btn btn-xs';
+        $('pos-mode-hint').textContent = '🔴 实盘模式：点击卖50%/全卖将真实上链卖出！';
+      } else {
+        $('btn-pos-mode-dry').className = 'btn btn-warning btn-xs';
+        $('btn-pos-mode-live').className = 'btn btn-xs';
+        $('pos-mode-hint').textContent = '🟡 模拟模式：仅模拟报价，不扣真实资产';
+      }
+    }
+    if ($('btn-pos-mode-dry')) $('btn-pos-mode-dry').onclick = () => setPosLiveMode(false);
+    if ($('btn-pos-mode-live')) $('btn-pos-mode-live').onclick = () => { setPosLiveMode(true); toast('持仓页已切换为实盘卖出模式', 'info'); };
+
+    function renderPositionsTable() {
+      if ($('nav-pos-count')) $('nav-pos-count').textContent = posState.items.length;
+      if ($('pos-stat-count')) $('pos-stat-count').textContent = posState.items.length;
+      const totalVal = posState.items.reduce((s, x) => s + (Number(x.valueUsd) || 0), 0);
+      if ($('pos-stat-value')) $('pos-stat-value').textContent = `$${totalVal.toFixed(2)}`;
+
+      const tbody = $('pos-table-body');
+      if (!tbody) return;
+      if (!posState.items.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">暂无持仓记录。通过「批量买卖 / 抄底止盈 / 聪明钱跟单 / 热度雷达」买入后会自动出现在这里，也可在上方手动粘贴 CA 添加。</td></tr>';
+        return;
+      }
+      tbody.innerHTML = posState.items.map((p, idx) => {
+        let pnlHtml = '-';
+        if (p.entryPriceBnb > 0 && p.curPriceBnb > 0) {
+          const pnl = (p.curPriceBnb - p.entryPriceBnb) / p.entryPriceBnb * 100;
+          const col = pnl >= 0 ? 'var(--success)' : 'var(--danger)';
+          pnlHtml = `${fmtPrice(p.entryPriceBnb)} <strong style="color:${col};">(${pnl >= 0 ? '+' : ''}${pnl.toFixed(1)}%)</strong>`;
+        }
+        return `<tr>
+          <td>
+            <strong>${esc(p.symbol || 'TOKEN')}</strong> <span class="tag tag-accent" style="font-size:10px;">${esc(p.source || '买入')}</span>
+            <div class="mono" style="font-size:11px;color:var(--text-muted);cursor:pointer;" onclick="navigator.clipboard.writeText('${esc(p.address)}')" title="点击复制 CA">${shortAddr(p.address)}</div>
+          </td>
+          <td class="mono">${fmtPriceWithMc(p.curPriceBnb, p.totalSupply)}</td>
+          <td class="mono">${pnlHtml}</td>
+          <td class="mono">
+            <strong>${(Number(p.totalBalance) || 0).toFixed(4)}</strong>
+            <div style="font-size:10.5px;color:var(--text-muted);">${p.holdersCount || 0} 个钱包持有</div>
+          </td>
+          <td class="mono" style="color:var(--success);font-weight:700;">$${(Number(p.valueUsd) || 0).toFixed(2)}</td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button class="btn btn-xs btn-pos-detail" data-i="${idx}">📊 明细</button>
+            <button class="btn btn-xs btn-warning btn-pos-sell50" data-i="${idx}">卖 50%</button>
+            <button class="btn btn-xs btn-danger btn-pos-sell100" data-i="${idx}">100% 全卖</button>
+            <button class="btn btn-xs btn-ghost btn-pos-del" data-i="${idx}" style="color:var(--danger);">✕</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function refreshAllPositions() {
+      if (!posState.items.length) return toast('当前没有持仓可刷新', 'info');
+      const wallets = state.wallets;
+      if (!wallets.length) return toast('当前没有钱包', 'info');
+      const chain = getActiveChain();
+      const btn = $('btn-pos-refresh-all');
+      btn.disabled = true;
+      btn.textContent = '刷新中...';
+      try {
+        const usdRate = await getNativeUsdPrice();
+        for (const p of posState.items) {
+          try {
+            const q = await quoteTokenPriceBnb(p.address, p);
+            if (q.symbol) p.symbol = q.symbol;
+            if (q.decimals !== undefined) p.decimals = q.decimals;
+            if (q.totalSupply > 0) p.totalSupply = q.totalSupply;
+            if (q.cachedRoute) { p.cachedRoute = q.cachedRoute; p.cachedFee = q.cachedFee || 0; }
+            if (q.priceBnb > 0) {
+              p.curPriceBnb = q.priceBnb;
+              if (!p.entryPriceBnb) p.entryPriceBnb = q.priceBnb;
+            }
+            const meta = { address: p.address, symbol: p.symbol, decimals: p.decimals ?? 18 };
+            const bals = await EvmEngine.fetchBalances({ wallets, rpcUrl: chain.rpcUrl, token: meta, concurrency: 6 });
+            let sum = 0, holders = 0;
+            bals.forEach(b => {
+              const v = Number(b.tokenFormatted) || 0;
+              if (v > 0) { sum += v; holders++; }
+            });
+            p.totalBalance = sum;
+            p.holdersCount = holders;
+            p.valueUsd = sum * (p.curPriceBnb || 0) * usdRate;
+          } catch {}
+        }
+        savePositions();
+        renderPositionsTable();
+        if ($('pos-stat-updated')) $('pos-stat-updated').textContent = `最新同步：${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`;
+        toast('全部仓位与估值已刷新', 'success');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔄 刷新全部仓位与盈亏';
+      }
+    }
+
+    async function sellPositionFromTab(idx, pct) {
+      const p = posState.items[idx];
+      if (!p) return;
+      const wallets = state.wallets;
+      if (!wallets.length) return toast('当前没有钱包', 'error');
+      const dryRun = $('pos-dryrun').checked;
+      const chain = getActiveChain();
+      if (!dryRun && !confirm(`即将真实卖出全部钱包中 ${pct}% 的 ${p.symbol} 持仓！确认继续？`)) return;
+      toast(`开始${dryRun ? '模拟' : '实盘'}卖出 ${pct}% ${p.symbol}...`, 'info');
+      let ok = 0, fail = 0;
+      try {
+        await EvmEngine.executeBatchSwap({
+          wallets,
+          rpcUrl: chain.rpcUrl,
+          chain,
+          routerAddress: chain.dexRouter,
+          wrappedNativeAddress: chain.wrappedNative,
+          tokenAddress: p.address,
+          routeMode: 'auto',
+          side: 'sell',
+          sellPercent: pct,
+          slippagePct: Number($('swap-slippage')?.value) || 15,
+          gasPriceGwei: $('swap-gas-gwei')?.value.trim() || '3',
+          concurrency: 5,
+          delayMinSec: 0,
+          delayMaxSec: 0,
+          dryRun,
+          onStep: (s) => {
+            if (s.status === 'confirmed' || s.status === 'simulated') ok++;
+            if (s.status === 'failed') fail++;
+          }
+        });
+        addLog(`[我的持仓卖出] ${p.symbol} 卖${pct}% (${dryRun ? '模拟' : '实盘'}): 成功 ${ok} / 失败 ${fail}`, fail ? 'warn' : 'success');
+        toast(`卖出完成：成功 ${ok} / 失败 ${fail}`, fail ? 'info' : 'success');
+      } catch (err) {
+        toast(`卖出失败: ${err.message}`, 'error');
+      }
+    }
+
+    if ($('btn-pos-add')) {
+      $('btn-pos-add').onclick = async () => {
+        const raw = ($('pos-add-ca').value || '').trim();
+        if (!raw) return toast('请粘贴代币 CA', 'error');
+        await recordBoughtPosition(raw, 'TOKEN', '手动添加', 0);
+        $('pos-add-ca').value = '';
+        refreshAllPositions();
+      };
+    }
+    if ($('btn-pos-refresh-all')) $('btn-pos-refresh-all').onclick = refreshAllPositions;
+    if ($('pos-table-body')) {
+      $('pos-table-body').onclick = (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const idx = Number(btn.dataset.i);
+        const p = posState.items[idx];
+        if (!p) return;
+        if (btn.classList.contains('btn-pos-sell50')) return sellPositionFromTab(idx, 50);
+        if (btn.classList.contains('btn-pos-sell100')) return sellPositionFromTab(idx, 100);
+        if (btn.classList.contains('btn-pos-del')) {
+          posState.items.splice(idx, 1);
+          savePositions();
+          renderPositionsTable();
+          return;
+        }
+        if (btn.classList.contains('btn-pos-detail')) {
+          openStratPositionModalDirect(p);
+        }
+      };
+    }
+
+    async function openStratPositionModalDirect(p) {
+      const wallets = state.wallets;
+      const chain = getActiveChain();
+      openModal(`📊 全钱包持仓明细 - ${p.symbol}`, '<div style="padding:16px;text-align:center;color:var(--text-secondary);">正在查询所有钱包链上余额...</div>', [{ text: '关闭', onClick: closeModal }]);
+      try {
+        const usdRate = await getNativeUsdPrice();
+        const meta = { address: p.address, symbol: p.symbol, decimals: p.decimals ?? 18 };
+        const res = await EvmEngine.fetchBalances({ wallets, rpcUrl: chain.rpcUrl, token: meta, concurrency: 6 });
+        const unitUsd = (p.curPriceBnb || 0) * usdRate;
+        const nonZero = res.map((r, i) => ({ w: wallets[i], bal: Number(r.tokenFormatted) || 0, txt: r.tokenFormatted || '0' })).filter(x => x.bal > 0);
+        if (!nonZero.length) {
+          $('modal-body').innerHTML = '<div class="alert alert-warning">当前所有钱包的链上余额均为 0（若刚才为模拟买入，链上不会产生真实持仓）。</div>';
+          return;
+        }
+        const sum = nonZero.reduce((s, x) => s + x.bal, 0);
+        $('modal-body').innerHTML = `
+          <div class="alert alert-info" style="margin-bottom:10px;">共 ${nonZero.length} 个钱包持有 · 合计 <strong>${sum.toFixed(4)} ${esc(p.symbol)}</strong> · 估值 <strong>$${(sum * unitUsd).toFixed(2)}</strong></div>
+          <div class="table-wrap" style="max-height:280px;"><table><thead><tr><th>钱包</th><th>地址</th><th>持仓数量</th><th>估值($)</th></tr></thead><tbody>
+            ${nonZero.map(x => `<tr><td>${esc(x.w.label)}</td><td class="mono">${shortAddr(x.w.address)}</td><td class="mono">${esc(x.txt)}</td><td class="mono" style="color:var(--success);">$${(x.bal * unitUsd).toFixed(2)}</td></tr>`).join('')}
+          </tbody></table></div>`;
+      } catch (err) {
+        $('modal-body').innerHTML = `<div class="alert alert-danger">查询失败: ${esc(err.message)}</div>`;
+      }
+    }
+
+    renderPositionsTable();
+
     // ==================== BATCH SWAP (BUY / SELL) ====================
     state.lastSwapTokenMeta = null;
     state.lastSwapFailedWallets = [];
@@ -5017,6 +5309,9 @@ a.explorer-link:hover {
           $('swap-failed-count').textContent = state.lastSwapFailedWallets.length;
           $('btn-retry-swap-failed').classList.remove('hidden');
         }
+        if (side === 'buy' && state.lastSwapFailedWallets.length < wallets.length && typeof recordBoughtPosition === 'function') {
+          recordBoughtPosition(tokenAddr, state.lastSwapTokenMeta?.symbol || 'TOKEN', dryRun ? '批量买卖(模拟)' : '批量买卖', 0);
+        }
         toast(`批量${sideLabel}流程结束（失败 ${state.lastSwapFailedWallets.length}）`, state.lastSwapFailedWallets.length ? 'info' : 'success');
       } catch (err) {
         addLog(`批量${sideLabel}异常: ${err.message}`, 'error');
@@ -5252,6 +5547,9 @@ a.explorer-link:hover {
           ? `🟡 模拟跟单完成 (成功 ${okCnt} / 失败 ${failCnt})`
           : `✅ 实盘跟单已广播 (成功 ${okCnt} / 失败 ${failCnt})`;
         if (okCnt > 0 && typeof playBeep === 'function') playBeep(sig.side === 'buy' ? 740 : 1040, 0.16);
+        if (sig.side === 'buy' && okCnt > 0 && typeof recordBoughtPosition === 'function') {
+          recordBoughtPosition(sig.tokenAddress, sig.tokenSymbol, dryRun ? '聪明钱跟单(模拟)' : '聪明钱跟单', 0);
+        }
 
         // Auto-enroll bought token into Dip/TP/SL Strategy monitor for automatic principal-out & TP/SL!
         if (sig.side === 'buy' && okCnt > 0 && $('copy-link-strategy')?.checked && typeof quoteTokenPriceBnb === 'function') {
@@ -5396,6 +5694,9 @@ a.explorer-link:hover {
           }
         });
         toast(`[热度雷达] ${sym} ${dryRun ? '模拟' : '实盘'}买入完成：成功 ${ok} / 失败 ${fail}`, fail ? 'info' : 'success');
+        if (ok > 0 && typeof recordBoughtPosition === 'function') {
+          recordBoughtPosition(tokenAddr, sym, dryRun ? '热度雷达(模拟)' : '热度雷达', 0);
+        }
         if (ok > 0 && $('copy-link-strategy')?.checked && typeof quoteTokenPriceBnb === 'function') {
           const exists = stratState.items.some(x => x.address.toLowerCase() === tokenAddr.toLowerCase());
           if (!exists) {
@@ -6049,6 +6350,9 @@ a.explorer-link:hover {
         renderStratHistory();
         if (ok > 0) {
           if (action === 'buy' || action === 'buy2') {
+            if (typeof recordBoughtPosition === 'function') {
+              recordBoughtPosition(item.address, item.symbol, dryRun ? '抄底策略(模拟)' : '抄底策略', item.curPrice || 0);
+            }
             const bnbSpent = avgBuyBnb || 0.01;
             const prevSpent = item.totalSpentBnb || 0;
             const prevTok = item.estTokens || 0;
