@@ -3396,7 +3396,7 @@ a.explorer-link:hover {
             }
           }
 
-          let expectedOut = ((dryRun || workerCount === 1) && attemptNo === 1 && amountMode === 'fixed' && cachedFixedBuyOut) ? cachedFixedBuyOut : null;
+          let expectedOut = (dryRun && attemptNo === 1 && amountMode === 'fixed' && cachedFixedBuyOut) ? cachedFixedBuyOut : null;
           let v2Path = resolvedRoute === 'v2_usdt'
             ? [usdtAddr, tokenAddr]
             : resolvedRoute === 'v2_bnb_usdt'
@@ -6484,7 +6484,7 @@ a.explorer-link:hover {
           sellPercent: sellPct,
           slippagePct: Number($('strat-slippage').value) || 20,
           gasPriceGwei: $('strat-gas-gwei').value.trim(),
-          concurrency: Math.min(3, wallets.length),
+          concurrency: 1,
           delayMinSec: 0,
           delayMaxSec: 0,
           dryRun,
