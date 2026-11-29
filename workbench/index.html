@@ -3152,34 +3152,13 @@ a.explorer-link:hover {
             txHash: tx.hash,
             message: '合约交易已广播'
           });
-      }
-      };
-
-      try {
-        await executeAttempt(1);
-      } catch (err) {
-        const msg1 = formatRpcError(err);
-        if (!dryRun && !msg1.includes('余额不足')) {
-          try {
-            onStep({ index: i, wallet: w, status: 'sending', message: `[${routeTag}] 波动重查报价重试中...` });
-            await sleep(650 + Math.floor(Math.random() * 450));
-            await executeAttempt(2);
-            return;
-          } catch (err2) {
-            onStep({
-              index: i,
-              wallet: w,
-              status: 'failed',
-              message: formatRpcError(err2)
-            });
-            return;
-          }
         }
+      } catch (err) {
         onStep({
           index: i,
           wallet: w,
           status: 'failed',
-          message: msg1
+          message: formatRpcError(err)
         });
       }
 
