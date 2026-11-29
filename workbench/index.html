@@ -1427,57 +1427,63 @@ a.explorer-link:hover {
               </div>
             </div>
 
-            <!-- RIGHT: Copy-Trade Rules -->
+            <!-- RIGHT: Clean Grouped Copy-Trade Rules -->
             <div class="card" style="margin-bottom:14px;">
-              <div class="card-title" style="margin-bottom:10px;">2. 跟单策略与风控</div>
+              <div class="card-title" style="margin-bottom:10px;">2. 跟单策略（极简设置）</div>
 
-              <div class="form-grid" style="gap:10px;">
-                <div class="form-group">
-                  <label class="form-label">每钱包跟买区间 (BNB，防女巫随机)</label>
-                  <div style="display:flex;gap:5px;align-items:center;">
-                    <input id="copy-buy-amount" type="text" value="0.008" class="input input-sm mono" style="flex:1;text-align:center;" title="最小买入 BNB" />
-                    <span style="color:var(--text-muted);">~</span>
-                    <input id="copy-buy-max" type="text" value="0.015" class="input input-sm mono" style="flex:1;text-align:center;" title="最大买入 BNB（与最小相同则为固定金额）" />
+              <!-- Block A: Follow Buy -->
+              <div style="background:var(--bg-root);border:1px solid var(--border);border-left:3px solid var(--success);border-radius:8px;padding:11px 12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input id="copy-enable-buy" type="checkbox" checked />
+                    <strong style="color:var(--success);">🟢 开启自动跟买</strong>
+                  </label>
+                  <div style="display:flex;gap:4px;">
+                    <button class="btn btn-xs copy-amt-q" data-lo="0.005" data-hi="0.01">0.005~0.01</button>
+                    <button class="btn btn-xs copy-amt-q" data-lo="0.01" data-hi="0.02">0.01~0.02</button>
+                    <button class="btn btn-xs copy-amt-q" data-lo="0.02" data-hi="0.05">0.02~0.05</button>
                   </div>
                 </div>
-                <div class="form-group">
-                  <label class="form-label">跟卖比例 (%)</label>
-                  <select id="copy-sell-pct" class="select select-sm">
-                    <option value="100">100% 全部跟随卖出</option>
-                    <option value="50">50% 跟随减半仓</option>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                  <span>每钱包随机买</span>
+                  <input id="copy-buy-amount" type="text" value="0.008" class="input input-sm mono" style="width:68px;text-align:center;" />
+                  <span style="color:var(--text-muted);">~</span>
+                  <input id="copy-buy-max" type="text" value="0.015" class="input input-sm mono" style="width:68px;text-align:center;" />
+                  <span>BNB</span>
+                  <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;margin-left:auto;font-size:12px;color:var(--text-secondary);">
+                    <input id="copy-once-per-token" type="checkbox" checked />
+                    <span>🛡️ 单币仅跟买一次</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Block B: Follow Sell & Auto-Link to TP/SL -->
+              <div style="background:var(--bg-root);border:1px solid var(--border);border-left:3px solid var(--danger);border-radius:8px;padding:11px 12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input id="copy-enable-sell" type="checkbox" checked />
+                    <strong style="color:var(--danger);">🔴 聪明钱卖出时自动跟卖</strong>
+                  </label>
+                  <select id="copy-sell-pct" class="select select-sm" style="width:120px;padding:3px 6px;">
+                    <option value="100">100% 全部清仓</option>
+                    <option value="50">50% 跟随减半</option>
                   </select>
                 </div>
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--accent);font-size:12px;">
+                  <input id="copy-link-strategy" type="checkbox" checked />
+                  <span>🤖 跟买成功后自动加入「抄底止盈」托管翻倍出本 / 止盈 / 止损</span>
+                </label>
               </div>
 
-              <div class="form-grid-3" style="gap:10px;">
-                <div class="form-group">
-                  <label class="form-label">滑点 (%)</label>
-                  <input id="copy-slippage" type="number" value="10" min="0.5" max="50" class="input input-sm mono" />
+              <!-- Block C: Collapsible More Settings -->
+              <details style="font-size:12px;color:var(--text-secondary);">
+                <summary style="cursor:pointer;user-select:none;">⚙️ 更多设置（滑点 / 加速 Gas / 扫描间隔）</summary>
+                <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:var(--bg-root);border-radius:6px;border:1px solid var(--border);">
+                  <span>滑点 <input id="copy-slippage" type="number" value="15" min="1" max="50" class="input input-sm mono" style="width:48px;padding:3px 5px;text-align:center;" />%</span>
+                  <span>Gas <input id="copy-gas-gwei" type="text" value="3" placeholder="自动" class="input input-sm mono" style="width:48px;padding:3px 5px;text-align:center;" /> Gwei</span>
+                  <span>间隔 <input id="copy-poll-sec" type="number" value="3" min="1" max="30" class="input input-sm mono" style="width:46px;padding:3px 5px;text-align:center;" /> 秒</span>
                 </div>
-                <div class="form-group">
-                  <label class="form-label">加速 Gas (Gwei)</label>
-                  <input id="copy-gas-gwei" type="text" value="3" placeholder="留空自动" class="input input-sm mono" />
-                </div>
-                <div class="form-group">
-                  <label class="form-label">扫描间隔 (秒)</label>
-                  <input id="copy-poll-sec" type="number" value="3" min="1" max="30" class="input input-sm mono" />
-                </div>
-              </div>
-
-              <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
-                <div class="toggle-row" style="padding:7px 10px;">
-                  <input id="copy-enable-buy" type="checkbox" checked />
-                  <label for="copy-enable-buy" style="font-size:12.5px;cursor:pointer;">🟢 开启自动跟买（聪明钱买入新币时立即跟进）</label>
-                </div>
-                <div class="toggle-row" style="padding:7px 10px;">
-                  <input id="copy-enable-sell" type="checkbox" checked />
-                  <label for="copy-enable-sell" style="font-size:12.5px;cursor:pointer;">🔴 开启自动跟卖（聪明钱卖出时立即清仓/减仓）</label>
-                </div>
-                <div class="toggle-row" style="padding:7px 10px;">
-                  <input id="copy-once-per-token" type="checkbox" checked />
-                  <label for="copy-once-per-token" style="font-size:12.5px;cursor:pointer;">🛡️ 单币仅跟买一次（防对方连续加仓导致重复买入）</label>
-                </div>
-              </div>
+              </details>
             </div>
           </div>
 
@@ -4966,6 +4972,7 @@ a.explorer-link:hover {
     $('btn-abort-swap').onclick = () => state.activeAbortController && state.activeAbortController.abort();
 
     // ==================== COPY TRADING (SMART MONEY MONITOR) ====================
+    const COPY_TARGETS_STORAGE_KEY = 'w30_copy_targets_v1';
     const copyState = {
       running: false,
       timer: null,
@@ -4973,6 +4980,23 @@ a.explorer-link:hover {
       boughtTokens: new Set(),
       signals: []
     };
+
+    try {
+      const savedTargets = localStorage.getItem(COPY_TARGETS_STORAGE_KEY);
+      if (savedTargets && $('copy-target-list')) $('copy-target-list').value = savedTargets;
+    } catch {}
+    if ($('copy-target-list')) {
+      $('copy-target-list').addEventListener('input', () => {
+        try { localStorage.setItem(COPY_TARGETS_STORAGE_KEY, $('copy-target-list').value); } catch {}
+      });
+    }
+    document.querySelectorAll('.copy-amt-q').forEach(b => {
+      b.onclick = () => {
+        $('copy-buy-amount').value = b.dataset.lo;
+        if ($('copy-buy-max')) $('copy-buy-max').value = b.dataset.hi;
+        toast(`已设跟买随机区间：${b.dataset.lo} ~ ${b.dataset.hi} BNB`, 'info');
+      };
+    });
 
     function setCopyLiveMode(isLive) {
       $('copy-dryrun').checked = !isLive;
@@ -5128,6 +5152,32 @@ a.explorer-link:hover {
         record.copyStatus = dryRun
           ? `🟡 模拟跟单完成 (成功 ${okCnt} / 失败 ${failCnt})`
           : `✅ 实盘跟单已广播 (成功 ${okCnt} / 失败 ${failCnt})`;
+        if (okCnt > 0 && typeof playBeep === 'function') playBeep(sig.side === 'buy' ? 740 : 1040, 0.16);
+
+        // Auto-enroll bought token into Dip/TP/SL Strategy monitor for automatic principal-out & TP/SL!
+        if (sig.side === 'buy' && okCnt > 0 && $('copy-link-strategy')?.checked && typeof quoteTokenPriceBnb === 'function') {
+          const exists = stratState.items.some(x => x.address.toLowerCase() === sig.tokenAddress.toLowerCase());
+          if (!exists) {
+            quoteTokenPriceBnb(sig.tokenAddress).then(q => {
+              if (q.priceBnb > 0) {
+                stratState.items.push({
+                  address: sig.tokenAddress,
+                  symbol: q.symbol || sig.tokenSymbol,
+                  routeLabel: q.routeLabel,
+                  highPrice: q.priceBnb,
+                  curPrice: q.priceBnb,
+                  entryPrice: q.priceBnb,
+                  peakAfterEntry: q.priceBnb,
+                  batchesBought: 1,
+                  status: 'holding'
+                });
+                saveStratItems();
+                renderStratTable();
+                addLog(`[跟单→止盈联动] 已自动将 ${sig.tokenSymbol} 加入「抄底止盈」托管自动出本/止盈/止损`, 'success');
+              }
+            }).catch(() => {});
+          }
+        }
       } catch (err) {
         record.copyStatus = `❌ 失败: ${err.message}`;
         addLog(`[跟单失败] ${sig.tokenSymbol}: ${err.message}`, 'error');
