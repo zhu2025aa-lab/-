@@ -225,10 +225,22 @@ html, body {
 }
 
 .nav-item.active {
-  background: var(--accent-soft);
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.18), rgba(56, 189, 248, 0.04));
   color: var(--accent);
-  border-color: rgba(56, 189, 248, 0.25);
+  border-color: rgba(56, 189, 248, 0.28);
+  border-left: 3px solid var(--accent);
   font-weight: 600;
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.15); }
+}
+
+.status-dot.online {
+  background: var(--success);
+  box-shadow: 0 0 8px var(--success);
+  animation: pulseGlow 2.2s infinite ease-in-out;
 }
 
 .nav-badge {
@@ -457,6 +469,10 @@ html, body {
   border-color: var(--border-strong);
 }
 
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
 .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -538,6 +554,8 @@ html, body {
 .table-wrap {
   width: 100%;
   overflow-x: auto;
+  max-height: 460px;
+  overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-panel);
@@ -550,6 +568,9 @@ table {
 }
 
 thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   text-align: left;
   padding: 10px 12px;
   background: var(--bg-elevated);
@@ -725,6 +746,11 @@ tbody tr.selected-row {
   gap: 8px;
 }
 
+@keyframes toastSlideIn {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
 .toast {
   padding: 10px 14px;
   border-radius: var(--radius-sm);
@@ -734,6 +760,7 @@ tbody tr.selected-row {
   font-size: 13px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   max-width: 340px;
+  animation: toastSlideIn 0.2s ease-out;
 }
 .toast.success { border-left: 3px solid var(--success); }
 .toast.error { border-left: 3px solid var(--danger); }
@@ -1574,19 +1601,29 @@ a.explorer-link:hover {
                 </div>
               </div>
 
-              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
-                <label class="toggle-row" style="padding:6px 10px;flex:1;cursor:pointer;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+                <label class="toggle-row" style="padding:6px 10px;flex:1;cursor:pointer;min-width:120px;">
                   <input id="strat-en-be" type="checkbox" checked />
-                  <span style="font-size:12px;">🎯 开启盈利出本</span>
+                  <span style="font-size:12px;">🎯 盈利出本</span>
                 </label>
-                <label class="toggle-row" style="padding:6px 10px;flex:1;cursor:pointer;">
+                <label class="toggle-row" style="padding:6px 10px;flex:1;cursor:pointer;min-width:120px;">
                   <input id="strat-en-tp" type="checkbox" checked />
-                  <span style="font-size:12px;">💰 开启终极止盈</span>
+                  <span style="font-size:12px;">💰 终极止盈</span>
                 </label>
-                <label class="toggle-row" style="padding:6px 10px;flex:1;cursor:pointer;">
-                  <input id="strat-en-sl" type="checkbox" />
-                  <span style="font-size:12px;">🛡️ 开启跌破止损</span>
+                <label class="toggle-row" style="padding:6px 10px;flex:1;cursor:pointer;min-width:120px;">
+                  <input id="strat-en-sl" type="checkbox" checked />
+                  <span style="font-size:12px;">🛡️ 跌破止损</span>
                 </label>
+                <label class="toggle-row" style="padding:6px 10px;flex:1;cursor:pointer;min-width:140px;">
+                  <input id="strat-en-trail" type="checkbox" />
+                  <span style="font-size:12px;">📈 移动止盈(回撤<input id="strat-trail-pct" type="number" value="20" min="5" max="80" class="mono" style="width:36px;background:transparent;border:none;border-bottom:1px solid var(--border-strong);color:var(--accent);text-align:center;" />%)</span>
+                </label>
+              </div>
+              <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;align-items:center;">
+                <span style="font-size:11.5px;color:var(--text-muted);">快捷方案:</span>
+                <button class="btn btn-xs strat-preset-btn" data-dip="30" data-be="50" data-besell="67" data-tp="150" data-sl="25">稳健(跌30买·涨50%出本)</button>
+                <button class="btn btn-xs strat-preset-btn" data-dip="35" data-be="100" data-besell="50" data-tp="300" data-sl="30">平衡(跌35买·翻倍出本)</button>
+                <button class="btn btn-xs strat-preset-btn" data-dip="50" data-be="150" data-besell="40" data-tp="500" data-sl="40">深抄(跌50买·2.5倍出本)</button>
               </div>
             </div>
           </div>
@@ -2071,6 +2108,7 @@ a.explorer-link:hover {
             <span id="log-count" style="margin-left: 8px; color: var(--text-muted);">(0)</span>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
+            <button id="btn-copy-logs" class="btn btn-ghost btn-xs">📋 复制日志</button>
             <button id="btn-clear-logs" class="btn btn-ghost btn-xs">清空日志</button>
             <span id="log-chevron">▼</span>
           </div>
@@ -5130,6 +5168,7 @@ a.explorer-link:hover {
 
     // ==================== DIP-BUY & TAKE-PROFIT STRATEGY ENGINE ====================
     const STRAT_STORAGE_KEY = 'w30_dip_strategy_tokens_v1';
+    const STRAT_CFG_KEY = 'w30_dip_strategy_cfg_v1';
     const stratState = {
       running: false,
       timer: null,
@@ -5138,6 +5177,74 @@ a.explorer-link:hover {
         try { return JSON.parse(localStorage.getItem(STRAT_STORAGE_KEY) || '[]'); } catch { return []; }
       })()
     };
+
+    function getGlobalStratCfg() {
+      return {
+        dipPct: Math.abs(Number($('strat-dip-pct')?.value) || 35),
+        buyBnb: ($('strat-buy-bnb')?.value || '0.01').trim(),
+        beProfit: Math.abs(Number($('strat-be-profit')?.value) || 100),
+        beSell: Math.min(100, Math.max(10, Number($('strat-be-sell')?.value) || 50)),
+        tpProfit: Math.abs(Number($('strat-tp-profit')?.value) || 300),
+        slPct: Math.abs(Number($('strat-sl-pct')?.value) || 30),
+        trailPct: Math.abs(Number($('strat-trail-pct')?.value) || 20),
+        enBe: Boolean($('strat-en-be')?.checked),
+        enTp: Boolean($('strat-en-tp')?.checked),
+        enSl: Boolean($('strat-en-sl')?.checked),
+        enTrail: Boolean($('strat-en-trail')?.checked)
+      };
+    }
+
+    function saveGlobalStratCfg() {
+      try { localStorage.setItem(STRAT_CFG_KEY, JSON.stringify(getGlobalStratCfg())); } catch {}
+    }
+
+    function loadGlobalStratCfg() {
+      try {
+        const raw = localStorage.getItem(STRAT_CFG_KEY);
+        if (!raw) return;
+        const c = JSON.parse(raw);
+        if (c.dipPct !== undefined) $('strat-dip-pct').value = c.dipPct;
+        if (c.buyBnb !== undefined) $('strat-buy-bnb').value = c.buyBnb;
+        if (c.beProfit !== undefined) $('strat-be-profit').value = c.beProfit;
+        if (c.beSell !== undefined) $('strat-be-sell').value = c.beSell;
+        if (c.tpProfit !== undefined) $('strat-tp-profit').value = c.tpProfit;
+        if (c.slPct !== undefined) $('strat-sl-pct').value = c.slPct;
+        if (c.trailPct !== undefined) $('strat-trail-pct').value = c.trailPct;
+        if (c.enBe !== undefined) $('strat-en-be').checked = c.enBe;
+        if (c.enTp !== undefined) $('strat-en-tp').checked = c.enTp;
+        if (c.enSl !== undefined) $('strat-en-sl').checked = c.enSl;
+        if (c.enTrail !== undefined) $('strat-en-trail').checked = c.enTrail;
+      } catch {}
+    }
+    loadGlobalStratCfg();
+
+    ['strat-dip-pct', 'strat-buy-bnb', 'strat-be-profit', 'strat-be-sell', 'strat-tp-profit', 'strat-sl-pct', 'strat-trail-pct', 'strat-en-be', 'strat-en-tp', 'strat-en-sl', 'strat-en-trail'].forEach(id => {
+      const el = $(id);
+      if (el) {
+        el.addEventListener('change', () => { saveGlobalStratCfg(); renderStratTable(); });
+      }
+    });
+
+    document.querySelectorAll('.strat-preset-btn').forEach(btn => {
+      btn.onclick = () => {
+        $('strat-dip-pct').value = btn.dataset.dip;
+        $('strat-be-profit').value = btn.dataset.be;
+        $('strat-be-sell').value = btn.dataset.besell;
+        $('strat-tp-profit').value = btn.dataset.tp;
+        $('strat-sl-pct').value = btn.dataset.sl;
+        $('strat-en-be').checked = true;
+        $('strat-en-tp').checked = true;
+        $('strat-en-sl').checked = true;
+        saveGlobalStratCfg();
+        renderStratTable();
+        toast(`已应用快捷方案：跌${btn.dataset.dip}%抄底 · 涨${btn.dataset.be}%卖${btn.dataset.besell}%出本 · 涨${btn.dataset.tp}%止盈 · 跌${btn.dataset.sl}%止损`, 'success');
+      };
+    });
+
+    function getItemCfg(item) {
+      const g = getGlobalStratCfg();
+      return item.customCfg ? { ...g, ...item.customCfg } : g;
+    }
 
     function saveStratItems() {
       try { localStorage.setItem(STRAT_STORAGE_KEY, JSON.stringify(stratState.items)); } catch {}
@@ -5187,11 +5294,12 @@ a.explorer-link:hover {
       };
 
       tbody.innerHTML = stratState.items.map((item, idx) => {
+        const cfg = getItemCfg(item);
         const dd = (item.highPrice > 0 && item.curPrice > 0)
           ? ((item.curPrice - item.highPrice) / item.highPrice * 100)
           : 0;
         const ddTxt = item.curPrice > 0 ? `${dd.toFixed(2)}%` : '-';
-        const ddColor = dd <= -Number($('strat-dip-pct').value || 35) ? 'color:var(--danger);font-weight:700;' : 'color:var(--text-secondary);';
+        const ddColor = dd <= -cfg.dipPct ? 'color:var(--danger);font-weight:700;' : 'color:var(--text-secondary);';
 
         let pnlHtml = '-';
         if (item.entryPrice > 0 && item.curPrice > 0) {
@@ -5199,11 +5307,13 @@ a.explorer-link:hover {
           const pColor = pnl >= 0 ? 'var(--success)' : 'var(--danger)';
           pnlHtml = `${fmtPrice(item.entryPrice)} <strong style="color:${pColor};">(${pnl >= 0 ? '+' : ''}${pnl.toFixed(1)}%)</strong>`;
         }
+        const ruleDigest = `跌${cfg.dipPct}%买${cfg.buyBnb} | 出本+${cfg.beProfit}%(卖${cfg.beSell}%) | 盈+${cfg.tpProfit}% | 损-${cfg.slPct}%${cfg.enTrail ? ` | 移动-${cfg.trailPct}%` : ''}`;
 
         return `<tr>
           <td>
-            <strong>${esc(item.symbol || 'TOKEN')}</strong> <span class="tag" style="font-size:10.5px;">${esc(item.routeLabel || '自动')}</span>
+            <strong>${esc(item.symbol || 'TOKEN')}</strong> <span class="tag" style="font-size:10.5px;">${esc(item.routeLabel || '自动')}</span>${item.customCfg ? ' <span class="tag tag-purple" style="font-size:10px;">独立参数</span>' : ''}
             <div class="mono" style="font-size:11px;color:var(--text-muted);cursor:pointer;" onclick="navigator.clipboard.writeText('${esc(item.address)}')" title="点击复制 CA">${shortAddr(item.address)}</div>
+            <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px;">${esc(ruleDigest)}</div>
           </td>
           <td class="mono">${fmtPrice(item.highPrice)}</td>
           <td class="mono">${fmtPrice(item.curPrice)}</td>
@@ -5211,6 +5321,7 @@ a.explorer-link:hover {
           <td class="mono">${pnlHtml}</td>
           <td>${statusBadge(item.status)}</td>
           <td style="text-align:right;white-space:nowrap;">
+            <button class="btn btn-xs btn-primary btn-st-cfg" data-i="${idx}" title="自定义该币独立的抄底/出本/止盈/止损参数">⚙️ 设策略</button>
             <button class="btn btn-xs btn-success btn-st-buy" data-i="${idx}" title="立即按策略抄底买入">抄底</button>
             <button class="btn btn-xs btn-warning btn-st-be" data-i="${idx}" title="立即卖出出本比例">出本</button>
             <button class="btn btn-xs btn-danger btn-st-sell" data-i="${idx}" title="立即100%清仓">全卖</button>
@@ -5248,10 +5359,11 @@ a.explorer-link:hover {
         return;
       }
       const chain = getActiveChain();
+      const cfg = getItemCfg(item);
       const dryRun = $('strat-dryrun').checked;
       const side = action === 'buy' ? 'buy' : 'sell';
-      const sellPct = action === 'principal_out' ? (Number($('strat-be-sell').value) || 50) : 100;
-      const buyBnb = $('strat-buy-bnb').value.trim() || '0.01';
+      const sellPct = action === 'principal_out' ? cfg.beSell : 100;
+      const buyBnb = cfg.buyBnb || '0.01';
 
       addLog(`[策略触发] ${item.symbol} -> ${action === 'buy' ? '暴跌抄底买入 ' + buyBnb + ' BNB' : (action === 'principal_out' ? '盈利出本卖出 ' + sellPct + '%' : '止盈/止损清仓 100%')} (${dryRun ? '模拟' : '实盘'}) · ${wallets.length} 钱包`, 'warn');
 
@@ -5283,6 +5395,7 @@ a.explorer-link:hover {
         if (ok > 0) {
           if (action === 'buy') {
             item.entryPrice = item.curPrice;
+            item.peakAfterEntry = item.curPrice;
             item.status = 'holding';
           } else if (action === 'principal_out') {
             item.status = 'principal_out';
@@ -5303,16 +5416,10 @@ a.explorer-link:hover {
     async function tickStrategyOnce() {
       if (stratState.busy || !stratState.items.length) return;
       stratState.busy = true;
-      const dipThreshold = -Math.abs(Number($('strat-dip-pct').value) || 35);
-      const beProfit = Math.abs(Number($('strat-be-profit').value) || 100);
-      const tpProfit = Math.abs(Number($('strat-tp-profit').value) || 300);
-      const slPct = -Math.abs(Number($('strat-sl-pct').value) || 30);
-      const enBe = $('strat-en-be').checked;
-      const enTp = $('strat-en-tp').checked;
-      const enSl = $('strat-en-sl').checked;
 
       for (const item of stratState.items) {
         try {
+          const cfg = getItemCfg(item);
           const q = await quoteTokenPriceBnb(item.address);
           if (q.symbol) item.symbol = q.symbol;
           item.routeLabel = q.routeLabel;
@@ -5320,19 +5427,24 @@ a.explorer-link:hover {
             item.curPrice = q.priceBnb;
             if (!item.highPrice || q.priceBnb > item.highPrice) item.highPrice = q.priceBnb;
 
-            // Evaluate strategy transitions
             if (item.status === 'watching' && item.highPrice > 0) {
               const dd = (item.curPrice - item.highPrice) / item.highPrice * 100;
-              if (dd <= dipThreshold) {
+              if (dd <= -cfg.dipPct) {
                 await triggerStratTrade(item, 'buy');
               }
             } else if ((item.status === 'holding' || item.status === 'principal_out') && item.entryPrice > 0) {
+              if (!item.peakAfterEntry || item.curPrice > item.peakAfterEntry) item.peakAfterEntry = item.curPrice;
               const pnl = (item.curPrice - item.entryPrice) / item.entryPrice * 100;
-              if (enTp && pnl >= tpProfit) {
+              const trailDd = item.peakAfterEntry > 0 ? ((item.curPrice - item.peakAfterEntry) / item.peakAfterEntry * 100) : 0;
+
+              if (cfg.enTp && pnl >= cfg.tpProfit) {
                 await triggerStratTrade(item, 'tp');
-              } else if (item.status === 'holding' && enBe && pnl >= beProfit) {
+              } else if (item.status === 'holding' && cfg.enBe && pnl >= cfg.beProfit) {
                 await triggerStratTrade(item, 'principal_out');
-              } else if (enSl && pnl <= slPct) {
+              } else if (cfg.enTrail && item.peakAfterEntry > item.entryPrice * 1.15 && trailDd <= -cfg.trailPct) {
+                addLog(`[移动止盈触发] ${item.symbol} 从高点回撤 ${trailDd.toFixed(1)}% (阈值 -${cfg.trailPct}%)`, 'warn');
+                await triggerStratTrade(item, 'tp');
+              } else if (cfg.enSl && pnl <= -cfg.slPct) {
                 await triggerStratTrade(item, 'sl');
               }
             }
@@ -5412,12 +5524,106 @@ a.explorer-link:hover {
       toast('已停止盯盘策略', 'info');
     };
 
+    function openStratItemCfgModal(idx) {
+      const item = stratState.items[idx];
+      if (!item) return;
+      const c = getItemCfg(item);
+      openModal(
+        `⚙️ 自定义策略参数 - ${item.symbol}`,
+        `<div class="form-grid" style="gap:10px;">
+          <div class="form-group">
+            <label class="form-label">暴跌触发抄底 (%)</label>
+            <input id="m-st-dip" type="number" class="input input-sm mono" value="${c.dipPct}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">每钱包抄底金额 (BNB)</label>
+            <input id="m-st-bnb" type="text" class="input input-sm mono" value="${esc(c.buyBnb)}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">🎯 盈利出本涨幅 (%)</label>
+            <input id="m-st-be" type="number" class="input input-sm mono" value="${c.beProfit}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">🎯 出本卖出比例 (%)</label>
+            <input id="m-st-besell" type="number" class="input input-sm mono" value="${c.beSell}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">💰 终极止盈涨幅 (%)</label>
+            <input id="m-st-tp" type="number" class="input input-sm mono" value="${c.tpProfit}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">🛡️ 止损跌幅 (%)</label>
+            <input id="m-st-sl" type="number" class="input input-sm mono" value="${c.slPct}" />
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px;">
+          <label style="font-size:12px;"><input id="m-st-en-be" type="checkbox" ${c.enBe ? 'checked' : ''} /> 盈利出本</label>
+          <label style="font-size:12px;"><input id="m-st-en-tp" type="checkbox" ${c.enTp ? 'checked' : ''} /> 终极止盈</label>
+          <label style="font-size:12px;"><input id="m-st-en-sl" type="checkbox" ${c.enSl ? 'checked' : ''} /> 跌破止损</label>
+          <label style="font-size:12px;"><input id="m-st-en-trail" type="checkbox" ${c.enTrail ? 'checked' : ''} /> 移动回撤止盈 <input id="m-st-trail" type="number" value="${c.trailPct}" style="width:42px;" class="input input-sm mono" />%</label>
+        </div>
+        <div class="form-group" style="border-top:1px solid var(--border);padding-top:10px;">
+          <label class="form-label">已有持仓托管：手动设置成本价 (BNB，填 >0 即直接进入持仓止盈止损监控)</label>
+          <div style="display:flex;gap:6px;">
+            <input id="m-st-entry" type="text" class="input input-sm mono" style="flex:1;" value="${item.entryPrice || ''}" placeholder="留空则等待暴跌抄底" />
+            <button id="m-st-use-cur" class="btn btn-xs">用当前价设为成本</button>
+          </div>
+        </div>`,
+        [
+          {
+            text: '恢复全局默认',
+            onClick: () => {
+              delete item.customCfg;
+              saveStratItems();
+              closeModal();
+              renderStratTable();
+              toast('已恢复为跟随全局策略参数', 'info');
+            }
+          },
+          { text: '取消', onClick: closeModal },
+          {
+            text: '保存独立参数',
+            cls: 'btn-primary',
+            onClick: () => {
+              item.customCfg = {
+                dipPct: Math.abs(Number($('m-st-dip').value) || 35),
+                buyBnb: ($('m-st-bnb').value || '0.01').trim(),
+                beProfit: Math.abs(Number($('m-st-be').value) || 100),
+                beSell: Math.min(100, Math.max(10, Number($('m-st-besell').value) || 50)),
+                tpProfit: Math.abs(Number($('m-st-tp').value) || 300),
+                slPct: Math.abs(Number($('m-st-sl').value) || 30),
+                trailPct: Math.abs(Number($('m-st-trail').value) || 20),
+                enBe: $('m-st-en-be').checked,
+                enTp: $('m-st-en-tp').checked,
+                enSl: $('m-st-en-sl').checked,
+                enTrail: $('m-st-en-trail').checked
+              };
+              const manualEntry = Number($('m-st-entry').value);
+              if (manualEntry > 0) {
+                item.entryPrice = manualEntry;
+                item.peakAfterEntry = Math.max(manualEntry, item.curPrice || manualEntry);
+                if (item.status === 'watching') item.status = 'holding';
+              }
+              saveStratItems();
+              closeModal();
+              renderStratTable();
+              toast(`已保存 ${item.symbol} 的独立止盈止损策略`, 'success');
+            }
+          }
+        ]
+      );
+      $('m-st-use-cur').onclick = () => {
+        if (item.curPrice > 0) $('m-st-entry').value = item.curPrice;
+      };
+    }
+
     $('strat-table-body').onclick = (e) => {
       const btn = e.target.closest('button');
       if (!btn) return;
       const idx = Number(btn.dataset.i);
       const item = stratState.items[idx];
       if (!item) return;
+      if (btn.classList.contains('btn-st-cfg')) return openStratItemCfgModal(idx);
       if (btn.classList.contains('btn-st-buy')) return triggerStratTrade(item, 'buy');
       if (btn.classList.contains('btn-st-be')) return triggerStratTrade(item, 'principal_out');
       if (btn.classList.contains('btn-st-sell')) return triggerStratTrade(item, 'tp');
@@ -5906,13 +6112,19 @@ a.explorer-link:hover {
       lockWorkbench();
     };
 
-    // Log console toggle & clear
+    // Log console toggle, copy & clear
     $('log-toggle-bar').onclick = (e) => {
-      if (e.target.id === 'btn-clear-logs') return;
+      if (e.target.id === 'btn-clear-logs' || e.target.id === 'btn-copy-logs') return;
       const c = $('log-console');
       c.classList.toggle('collapsed');
       $('log-chevron').textContent = c.classList.contains('collapsed') ? '▲' : '▼';
     };
+    if ($('btn-copy-logs')) {
+      $('btn-copy-logs').onclick = () => {
+        const txt = state.logs.map(l => `[${l.time}] ${l.msg}`).join('\n');
+        copyText(txt || '暂无日志', '操作日志');
+      };
+    }
     $('btn-clear-logs').onclick = () => {
       state.logs = [];
       $('log-body').innerHTML = '';
