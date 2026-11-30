@@ -6152,14 +6152,17 @@ a.explorer-link:hover {
               ${isNew ? '<span class="tag tag-warning" style="font-size:10px;margin-right:4px;">NEW</span>' : ''}
               ${matched ? '<span class="tag tag-success" style="font-size:10px;margin-right:4px;">达标</span>' : ''}
               <strong>${esc(it.sym)}</strong>
-              <span class="mono" style="color:var(--text-muted);margin-left:5px;">${shortAddr(it.addr)}</span>
+              <span class="mono btn-hot-copy-ca" data-ca="${esc(it.addr)}" title="点击复制完整 CA: ${esc(it.addr)}" style="color:var(--accent);margin-left:5px;cursor:pointer;text-decoration:underline dotted;">${shortAddr(it.addr)}</span>
               <span class="mono" style="margin-left:7px;">${fmtUsdPrice(it.priceUsd)}</span>
               <span class="mono" style="color:var(--text-secondary);margin-left:5px;">${it.mc ? fmtMarketCap(it.mc) : ''}</span>
               <span class="mono" style="color:var(--text-muted);margin-left:5px;">池$${(it.liq / 1000).toFixed(1)}K</span>
+              ${it.sec ? `<span class="mono" style="color:var(--text-muted);margin-left:5px;">👥${it.sec.holderCount}人 · Top10:${it.sec.top10Pct}%</span>` : ''}
               <span class="mono" style="color:${cColor};margin-left:5px;">5m:${it.c5 >= 0 ? '+' : ''}${it.c5.toFixed(1)}%</span>
               ${it.tx5 ? `<span class="mono" style="color:var(--text-muted);margin-left:5px;">(${it.tx5}笔/5m)</span>` : ''}
             </div>
             <div style="display:flex;gap:5px;white-space:nowrap;">
+              <button class="btn btn-xs btn-ghost btn-hot-copy-ca" data-ca="${esc(it.addr)}">📋 复制CA</button>
+              <a class="btn btn-xs btn-ghost" href="https://gmgn.ai/bsc/token/${esc(it.addr)}" target="_blank" rel="noopener">📈 K线</a>
               <button class="btn btn-xs btn-success btn-hot-direct-buy" data-ca="${esc(it.addr)}" data-sym="${esc(it.sym)}">⚡ 直接买</button>
               <button class="btn btn-xs btn-primary btn-hot-watch" data-ca="${esc(it.addr)}">🤖 加抄底</button>
             </div>
@@ -6343,9 +6346,13 @@ a.explorer-link:hover {
         startHotRadarAuto();
       };
       $('bsc-hot-radar-list').onclick = (e) => {
+        const copyBtn = e.target.closest('.btn-hot-copy-ca');
         const directBuy = e.target.closest('.btn-hot-direct-buy');
         const watchBtn = e.target.closest('.btn-hot-watch');
-        if (directBuy) {
+        if (copyBtn) {
+          const ca = copyBtn.dataset.ca;
+          navigator.clipboard?.writeText(ca).then(() => toast(`已复制 CA: ${ca}`, 'success')).catch(() => prompt('请复制代币合约 CA:', ca));
+        } else if (directBuy) {
           executeDirectHotBuy(directBuy.dataset.ca, directBuy.dataset.sym || 'TOKEN');
         } else if (watchBtn) {
           $('strat-add-ca').value = watchBtn.dataset.ca;
