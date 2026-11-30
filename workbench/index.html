@@ -1568,8 +1568,22 @@ a.explorer-link:hover {
               <strong style="font-size:13.5px;">📡 实时捕获信号 & 跟单记录</strong>
               <span id="copy-signal-count" class="tag">0 条信号</span>
               <div class="toolbar-spacer"></div>
+              <button id="btn-screen-smart-wallets" class="btn btn-xs" style="background:rgba(139,92,246,0.18);border-color:rgba(139,92,246,0.45);color:#c4b5fd;">🧠 聪明钱质量体检</button>
               <button id="btn-scan-bsc-hot" class="btn btn-primary btn-xs">🔥 扫描 BSC 热门 Meme 信号</button>
               <button id="btn-clear-copy-signals" class="btn btn-xs">清空记录</button>
+            </div>
+            <div id="smart-screener-box" class="hidden" style="margin-bottom:12px;padding:12px;background:var(--bg-root);border:1px solid var(--border);border-left:3px solid #8b5cf6;border-radius:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                <div>
+                  <strong style="font-size:12.5px;color:#c4b5fd;">🧠 聪明钱质量体检 (memebot token-v3 规则)</strong>
+                  <span id="smart-screener-status" style="font-size:11.5px;color:var(--text-muted);margin-left:8px;">准备就绪</span>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button id="btn-prune-bad-smart" class="btn btn-danger btn-xs hidden">🧹 一键剔除低质/机器人地址</button>
+                  <button id="btn-close-smart-screener" class="btn btn-ghost btn-xs">收起 ✕</button>
+                </div>
+              </div>
+              <div id="smart-screener-list" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;"></div>
             </div>
             <div id="bsc-hot-radar-box" style="margin-bottom:12px;padding:12px;background:var(--bg-root);border:1px solid var(--border);border-left:3px solid var(--warning);border-radius:8px;">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
@@ -6210,6 +6224,117 @@ a.explorer-link:hover {
         fetchHotRadarOnce();
       };
     }
+    if ($('btn-close-smart-screener')) {
+      $('btn-close-smart-screener').onclick = () => $('smart-screener-box')?.classList.add('hidden');
+    }
+    if ($('btn-screen-smart-wallets')) {
+      $('btn-screen-smart-wallets').onclick = async () => {
+        const targets = parseCopyTargets();
+        if (!targets.length) return toast('请先在上方填入要体检的聪明钱地址', 'error');
+        const box = $('smart-screener-box');
+        const listEl = $('smart-screener-list');
+        const statusEl = $('smart-screener-status');
+        const pruneBtn = $('btn-prune-bad-smart');
+        box.classList.remove('hidden');
+        pruneBtn.classList.add('hidden');
+        statusEl.textContent = `🔄 正在扫描 ${targets.length} 个地址链上近 1 小时活跃度与闭环质量...`;
+        listEl.innerHTML = '';
+
+        const chain = getActiveChain();
+        const provider = new ethers.JsonRpcProvider(chain.rpcUrl);
+        const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+        let latest = 0;
+        try { latest = await provider.getBlockNumber(); } catch (e) {
+          statusEl.textContent = `❌ RPC 连接失败: ${e.message}`;
+          return;
+        }
+        const fromBlock = Math.max(0, latest - 1200); // ~1h on BSC (3s/block)
+        const results = [];
+        for (const t of targets) {
+          try {
+            const pad = ethers.zeroPadValue(t.address, 32);
+            const [balWei, nonce, inLogs, outLogs] = await Promise.all([
+              provider.getBalance(t.address).catch(() => 0n),
+              provider.getTransactionCount(t.address).catch(() => 0),
+              provider.getLogs({ fromBlock, toBlock: latest, topics: [TRANSFER_TOPIC, null, pad] }).catch(() => []),
+              provider.getLogs({ fromBlock, toBlock: latest, topics: [TRANSFER_TOPIC, pad, null] }).catch(() => [])
+            ]);
+            const bnb = Number(ethers.formatEther(balWei));
+            const txHr = new Set([...inLogs, ...outLogs].map(l => l.transactionHash)).size;
+            const buyTokens = new Set(inLogs.map(l => l.address.toLowerCase()));
+            const sellTokens = new Set(outLogs.map(l => l.address.toLowerCase()));
+            const allTokens = new Set([...buyTokens, ...sellTokens]);
+            let closedCount = 0;
+            for (const tk of buyTokens) { if (sellTokens.has(tk)) closedCount++; }
+
+            const tokenCounts = new Map();
+            [...inLogs, ...outLogs].forEach(l => {
+              const k = l.address.toLowerCase();
+              tokenCounts.set(k, (tokenCounts.get(k) || 0) + 1);
+            });
+            const maxSingleCount = Math.max(0, ...tokenCounts.values());
+            const totalEvents = inLogs.length + outLogs.length;
+            const topSharePct = totalEvents > 0 ? Math.round((maxSingleCount / totalEvents) * 100) : 0;
+
+            let grade = 'ok';
+            let reason = '活跃正常';
+            if (txHr > 30) {
+              grade = 'bad';
+              reason = `高频机器人 (${txHr}笔/1h > 30)`;
+            } else if (bnb < 0.01 && nonce < 5) {
+              grade = 'bad';
+              reason = `低净值/新号 (${bnb.toFixed(4)} BNB)`;
+            } else if (totalEvents >= 4 && topSharePct > 75 && allTokens.size <= 2) {
+              grade = 'bad';
+              reason = `单币集中度过高 (${topSharePct}%)`;
+            } else if (txHr === 0) {
+              grade = 'warn';
+              reason = '近1小时无ERC20成交';
+            } else if (closedCount >= 1 && bnb >= 0.05) {
+              grade = 'ok';
+              reason = `优质 (${closedCount}组闭环 · ${allTokens.size}币)`;
+            }
+            results.push({ ...t, bnb, nonce, txHr, tokenCount: allTokens.size, closedCount, topSharePct, grade, reason });
+          } catch (err) {
+            results.push({ ...t, bnb: 0, nonce: 0, txHr: 0, tokenCount: 0, closedCount: 0, topSharePct: 0, grade: 'warn', reason: '查询超时' });
+          }
+        }
+
+        const badAddrs = new Set(results.filter(r => r.grade === 'bad').map(r => r.address.toLowerCase()));
+        const okCnt = results.filter(r => r.grade === 'ok').length;
+        statusEl.textContent = `完成：🟢 优质 ${okCnt} 个 · 🔴 建议剔除 ${badAddrs.size} 个（近1小时窗口）`;
+        if (badAddrs.size > 0) {
+          pruneBtn.classList.remove('hidden');
+          pruneBtn.onclick = () => {
+            const kept = targets.filter(t => !badAddrs.has(t.address.toLowerCase()));
+            $('copy-target-list').value = kept.map(t => t.label && t.label !== shortAddr(t.address) ? `${t.address} ${t.label}` : t.address).join('\n');
+            $('copy-target-list').dispatchEvent(new Event('input'));
+            pruneBtn.classList.add('hidden');
+            toast(`已剔除 ${badAddrs.size} 个低质/高频机器人地址`, 'success');
+            addLog(`[聪明钱体检] 已自动剔除 ${badAddrs.size} 个不合格/高频机器人地址`, 'info');
+          };
+        }
+
+        listEl.innerHTML = results.map(r => {
+          const badge = r.grade === 'ok'
+            ? '<span class="tag tag-success" style="font-size:10px;">🟢 优质</span>'
+            : (r.grade === 'bad'
+              ? '<span class="tag tag-danger" style="font-size:10px;">🔴 淘汰</span>'
+              : '<span class="tag tag-warning" style="font-size:10px;">🟡 观望</span>');
+          return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;font-size:12px;">
+            <div>
+              ${badge}
+              <strong style="margin-left:4px;">${esc(r.label)}</strong>
+              <span class="mono" style="color:var(--text-muted);margin-left:5px;">${shortAddr(r.address)}</span>
+              <span class="mono" style="margin-left:8px;">${r.bnb.toFixed(3)} BNB</span>
+              <span class="mono" style="color:var(--text-secondary);margin-left:8px;">1h:${r.txHr}笔 · ${r.tokenCount}币 · 闭环${r.closedCount}</span>
+            </div>
+            <span style="font-size:11.5px;color:${r.grade === 'bad' ? 'var(--danger)' : 'var(--text-secondary)'};">${esc(r.reason)}</span>
+          </div>`;
+        }).join('');
+      };
+    }
+
     if ($('btn-scan-bsc-hot')) {
       $('btn-scan-bsc-hot').onclick = () => {
         $('bsc-hot-radar-box').classList.remove('hidden');
