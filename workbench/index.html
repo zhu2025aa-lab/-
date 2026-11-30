@@ -6714,11 +6714,12 @@ a.explorer-link:hover {
     async function quoteTokenPriceBnb(tokenAddr, existingItem = null) {
       const chain = getActiveChain();
       const provider = new ethers.JsonRpcProvider(chain.rpcUrl);
-      const amountIn = ethers.parseUnits('0.01', 18);
+      const amountIn = ethers.parseUnits('0.001', 18);
       await getNativeUsdPrice();
 
-      // Fast path: if we already know the token's best pool & metadata, do just 1 RPC call!
-      if (existingItem && existingItem.cachedRoute && existingItem.decimals !== undefined) {
+      const needReprobe = !existingItem || !existingItem._lastProbeTs || (Date.now() - existingItem._lastProbeTs > 30000);
+      // Fast path: if we already know the token's best pool & metadata (refreshed every 30s), do just 1 RPC call!
+      if (!needReprobe && existingItem && existingItem.cachedRoute && existingItem.decimals !== undefined) {
         try {
           let outRaw = 0n;
           if (existingItem.cachedRoute === 'flap' && chain.flapPortal) {
@@ -6738,8 +6739,8 @@ a.explorer-link:hover {
             outRaw = amts[amts.length - 1];
           }
           if (outRaw > 0n) {
-            const tokensPer001 = Number(ethers.formatUnits(outRaw, existingItem.decimals));
-            const priceBnb = tokensPer001 > 0 ? (0.01 / tokensPer001) : 0;
+            const tokensPerUnit = Number(ethers.formatUnits(outRaw, existingItem.decimals));
+            const priceBnb = tokensPerUnit > 0 ? (0.001 / tokensPerUnit) : 0;
             return {
               symbol: existingItem.symbol,
               decimals: existingItem.decimals,
@@ -6755,14 +6756,15 @@ a.explorer-link:hover {
         }
       }
 
-      // Full probe (first time or after pool migration)
+      // Full probe (first time or every 30s to catch Flap->V2 graduation)
       const res = await EvmEngine.detectBestSwapRoute({
         rpcUrl: chain.rpcUrl,
         chain,
         routerAddress: chain.dexRouter,
         tokenAddress: tokenAddr,
-        sampleNative: '0.01'
+        sampleNative: '0.001'
       });
+      if (existingItem) existingItem._lastProbeTs = Date.now();
       let totalSupply = existingItem?.totalSupply || 0;
       if (!totalSupply) {
         try {
@@ -6772,8 +6774,8 @@ a.explorer-link:hover {
         } catch {}
       }
       if (!res.best) return { symbol: res.token.symbol, decimals: res.token.decimals, totalSupply, priceBnb: 0, routeLabel: '无池子', cachedRoute: '', cachedFee: 0 };
-      const tokensPer001 = Number(ethers.formatUnits(res.best.outRaw, res.token.decimals));
-      const priceBnb = tokensPer001 > 0 ? (0.01 / tokensPer001) : 0;
+      const tokensPerUnit = Number(ethers.formatUnits(res.best.outRaw, res.token.decimals));
+      const priceBnb = tokensPerUnit > 0 ? (0.001 / tokensPerUnit) : 0;
       return {
         symbol: res.token.symbol,
         decimals: res.token.decimals,
