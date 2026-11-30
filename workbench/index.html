@@ -5895,10 +5895,12 @@ a.explorer-link:hover {
                 top10Pct = Math.min(100, Math.round(rawTop * 100));
               }
               const lowHolders = holderCount > 0 && holderCount < 100;
-              const isHoneypot = info.is_honeypot === '1' || info.cannot_sell_all === '1' || info.transfer_pausable === '1' || buyTaxPct > 15 || sellTaxPct > 15 || top10Pct > 70 || lowHolders;
-              tokenSecurityCache.set(a, { isHoneypot, sellTaxPct, buyTaxPct, top10Pct, holderCount, lowHolders, ts: now });
+              const notOpenSource = info.is_open_source === '0';
+              const hasBlacklist = info.is_blacklisted === '1';
+              const isHoneypot = info.is_honeypot === '1' || info.cannot_sell_all === '1' || info.transfer_pausable === '1' || notOpenSource || hasBlacklist || buyTaxPct > 15 || sellTaxPct > 15 || top10Pct > 70 || lowHolders;
+              tokenSecurityCache.set(a, { isHoneypot, sellTaxPct, buyTaxPct, top10Pct, holderCount, lowHolders, notOpenSource, hasBlacklist, ts: now });
             } else {
-              tokenSecurityCache.set(a, { isHoneypot: false, sellTaxPct: 0, buyTaxPct: 0, top10Pct: 0, holderCount: 0, lowHolders: false, ts: now });
+              tokenSecurityCache.set(a, { isHoneypot: false, sellTaxPct: 0, buyTaxPct: 0, top10Pct: 0, holderCount: 0, lowHolders: false, notOpenSource: false, hasBlacklist: false, ts: now });
             }
           }
         } catch {
@@ -6001,8 +6003,8 @@ a.explorer-link:hover {
           if (ageMin < 2) {
             return { ok: false, reason: `开盘仅 ${ageMin.toFixed(1)} 分钟 (<2m 防极速撤池)` };
           }
-          if (ageMin > 48 * 60) {
-            return { ok: false, reason: `池龄 ${(ageMin / 60).toFixed(1)} 小时 (>48h 老池)` };
+          if (ageMin > 7 * 24 * 60) {
+            return { ok: false, reason: `池龄 ${(ageMin / 1440).toFixed(1)} 天 (>7天老池)` };
           }
         }
         const m5Chg = Number(bestPair?.priceChange?.m5) || 0;
@@ -6114,7 +6116,7 @@ a.explorer-link:hover {
           if (it.liq < liqMinUsd) return false;
           if (it.poolCreatedAt) {
             const ageMin = (Date.now() - it.poolCreatedAt) / 60000;
-            if (ageMin < 2 || ageMin > 48 * 60) return false;
+            if (ageMin < 2 || ageMin > 7 * 24 * 60) return false;
           }
           if (it.c5 > 80) return false;
           return true;
