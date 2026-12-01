@@ -3320,7 +3320,7 @@ a.explorer-link:hover {
     } else {
       const feeData = await provider.getFeeData().catch(() => null);
       if (feeData && feeData.gasPrice) {
-        txOverrides.gasPrice = feeData.gasPrice * 120n / 100n; // +20% for fast inclusion
+        txOverrides.gasPrice = feeData.gasPrice * 140n / 100n; // +40% (~0.07 Gwei on BSC) for next-block inclusion
       }
     }
 
@@ -3378,7 +3378,9 @@ a.explorer-link:hover {
 
       onStep({ index: i, wallet: w, status: 'sending', message: `[${routeTag}] ${side === 'buy' ? '查询买入报价...' : '检查持仓与授权...'}` });
 
+      let txBroadcasted = false;
       const waitForSwapReceipt = async (tx) => {
+        txBroadcasted = true;
         onStep({ index: i, wallet: w, status: 'sending', txHash: tx.hash, message: `[${routeTag}] 已广播，等待链上确认...` });
         const receipt = await tx.wait();
         if (!receipt || receipt.status === 0) {
@@ -3520,6 +3522,17 @@ a.explorer-link:hover {
           const outSymbol = isUsdtOut ? 'USDT' : chain.symbol;
           const outDecimals = isUsdtOut ? usdtDecimals : 18;
 
+          const spender = resolvedRoute === 'flap' ? flapPortalAddr : (resolvedRoute === 'v3_bnb' ? v3RouterAddr : v2RouterAddr);
+          if (!dryRun) {
+            const allowance = await tokenContract.allowance(w.address, spender);
+            if (allowance < amountIn) {
+              onStep({ index: i, wallet: w, status: 'sending', message: `正在自动授权 ${tokenSymbol}...` });
+              const appTx = await tokenContract.approve(spender, ethers.MaxUint256, txOverrides);
+              await appTx.wait();
+              await sleep(600);
+            }
+          }
+
           let expectedOut;
           let v2Path;
           if (resolvedRoute === 'flap') {
@@ -3561,13 +3574,6 @@ a.explorer-link:hover {
               message: `[模拟 ${routeTag}] 卖出 ${pct}%，预计换回 ~${outFmt} ${outSymbol}`
             });
           } else {
-            const spender = resolvedRoute === 'flap' ? flapPortalAddr : (resolvedRoute === 'v3_bnb' ? v3RouterAddr : v2RouterAddr);
-            const allowance = await tokenContract.allowance(w.address, spender);
-            if (allowance < amountIn) {
-              onStep({ index: i, wallet: w, status: 'sending', message: `正在自动授权 ${tokenSymbol}...` });
-              const appTx = await tokenContract.approve(spender, ethers.MaxUint256, txOverrides);
-              await appTx.wait();
-            }
             let tx;
             if (resolvedRoute === 'flap') {
               tx = await sendWithPreflight(flapWriter.swapExactInput, [{
@@ -3620,7 +3626,7 @@ a.explorer-link:hover {
         await executeAttempt(1);
       } catch (err) {
         const msg1 = formatRpcError(err);
-        if (!dryRun && !msg1.includes('余额不足')) {
+        if (!dryRun && !txBroadcasted && !msg1.includes('余额不足')) {
           try {
             onStep({ index: i, wallet: w, status: 'sending', message: `[${routeTag}] 波动重查报价重试中...` });
             await sleep(650 + Math.floor(Math.random() * 450));
